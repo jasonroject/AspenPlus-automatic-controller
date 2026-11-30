@@ -69,22 +69,131 @@ function energyKpisHTML({totals}) {
   }).join('')}</div>`;
 }
 
+function niceMax(x) {
+  if (!(x > 0) || !Number.isFinite(x)) return 1;
+  const e = 10 ** Math.floor(Math.log10(x));
+  const n = x / e;
+  return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * e;
+}
+const GROUP_COLOR = {
+  heating: 'var(--energy-heating)',
+  cooling: 'var(--energy-cooling)',
+  shaft_work: 'var(--energy-shaft-work)',
+  internal_exchange: 'var(--energy-internal-exchange)',
+  overall: 'var(--energy-overall)',
+};
+const GROUP_LABEL = {heating: '外部加热', cooling: '外部冷却', shaft_work: '轴功', internal_exchange: '内部换热', overall: '净值'};
+
 function energyBarsHTML({totals, totalsComplete}) {
   const t = totals || {};
-  const max = Math.max(...GROUP_META.map(([k]) => Math.abs((t[k] || {}).kW ?? 0)), 1e-9);
-  const bars = GROUP_META.map(([k, label]) => {
+  const steps = [['heating', '外部加热'], ['cooling', '外部冷却'], ['shaft_work', '轴功']];
+  let run = 0;
+  const rows = [];
+  for (const [k, label] of steps) {
     const g = t[k] || {};
     const v = g.kW;
-    const pct = v == null ? 0 : Math.max(2, Math.round(100 * Math.abs(v) / max));
-    const left = v != null && v < 0 ? `<span class="ebar-fill" style="width:${pct}%"></span>` : '';
-    const right = v != null && v >= 0 ? `<span class="ebar-fill" style="width:${pct}%"></span>` : '';
-    const incomplete = g.complete === false || v == null || (k !== 'internal_exchange' && totalsComplete === false);
-    return `<div class="ebar${incomplete ? ' is-incomplete' : ''}" data-group="${k}" data-sign="${signOf(v)}">
-<div class="ebar-label">${label}</div>
-<div class="ebar-track" aria-hidden="true"><div class="ebar-neg">${left}</div><div class="ebar-zero"></div><div class="ebar-pos">${right}</div></div>
-<div class="ebar-val">${kw(v)} kW</div></div>`;
+    const from = run;
+    if (v != null) run += v;
+    rows.push({k, label, v, from, to: v != null ? from + v : from, incomplete: g.complete === false || v == null, kind: 'delta'});
+  }
+  const ov = t.overall || {};
+  rows.push({k: 'overall', label: '净值（带符号）', v: ov.kW, from: 0, to: ov.kW == null ? 0 : ov.kW, incomplete: ov.complete === false || ov.kW == null || totalsComplete === false, kind: 'total'});
+  const nums = rows.flatMap(r => r.v == null ? [0] : [r.from, r.to, 0]);
+  const minV = Math.min(...nums);
+  const maxV = Math.max(...nums);
+  const extent = niceMax(Math.max(Math.abs(minV), Math.abs(maxV), 1e-9));
+  const lo = minV < 0 ? -extent : 0;
+  const hi = maxV > 0 ? extent : extent;
+  const left = 132, right = 56, top = 18, plotW = 520, rowH = 36, axisH = 24;
+  const height = top + rows.length * rowH + axisH + 8;
+  const width = left + plotW + right;
+  const xOf = v => left + plotW * (v - lo) / (hi - lo || 1);
+  const zeroX = xOf(0);
+  const ticks = [];
+  const step = niceMax((hi - lo) / 4);
+  for (let v = Math.ceil(lo / step) * step; v <= hi + step / 2; v = Math.round((v + step) * 1e6) / 1e6) ticks.push(v);
+  const tickSvg = ticks.map(v => {
+    const x = xOf(v);
+    return `<line x1="${x}" x2="${x}" y1="${top - 4}" y2="${top + rows.length * rowH}" stroke="var(--line-soft)" stroke-width="1"/>
+<text class="chart-tick" x="${x}" y="${top + rows.length * rowH + 16}" text-anchor="middle">${v === 0 ? '0' : kw(v)}</text>`;
   }).join('');
-  return `<div class="energy-bars" role="img" aria-label="能量合计对比（kW，带符号）">${bars}</div>`;
+  const bars = rows.map((r, i) => {
+    const y = top + i * rowH + 8;
+    const x1 = xOf(r.from), x2 = xOf(r.to);
+    const bx = Math.min(x1, x2), bw = Math.max(Math.abs(x2 - x1), r.v == null ? 0 : 2);
+    const valX = r.v == null ? xOf(r.from) + 8 : (x2 >= x1 ? x2 + 8 : x2 - 8);
+    const anchor = r.v == null || x2 >= x1 ? 'start' : 'end';
+    const inc = r.incomplete ? ' is-incomplete' : '';
+    const bar = r.v == null ? '' : `<rect class="wf-bar" data-group="${r.k}" x="${bx}" y="${y}" width="${bw}" height="20" rx="3" fill="${GROUP_COLOR[r.k]}"/>`;
+    return `<g class="wf-row${inc}" data-group="${r.k}">
+<text class="wf-label" x="${left - 10}" y="${y + 15}" text-anchor="end">${r.label}</text>
+${bar}
+<text class="wf-val" x="${valX}" y="${y + 15}" text-anchor="${anchor}">${r.v == null ? '—' : (r.kind === 'delta' && r.v > 0 ? '+' : '') + kw(r.v) + ' kW'}</text></g>`;
+  }).join('');
+  const connectors = rows.filter(r => r.kind === 'delta' && r.v != null).slice(0, -1).map((r, i) => {
+    const y1 = top + i * rowH + 28, y2 = top + (i + 1) * rowH + 8;
+    const x = xOf(r.to);
+    return `<line class="wf-connect" x1="${x}" y1="${y1}" x2="${x}" y2="${y2}"/>`;
+  }).join('');
+  const inn = t.internal_exchange || {};
+  const innInc = inn.complete === false || inn.kW == null;
+  const exchange = `<div class="exchange-row${innInc ? ' is-incomplete' : ''}" data-group="internal_exchange">
+<span class="exchange-label">内部换热</span>
+<span class="exchange-bar" aria-hidden="true"></span>
+<span class="exchange-val">${kw(inn.kW)} kW<span class="exchange-note">不计入净值，尺度单独列出</span></span>
+</div>`;
+  return `<div class="energy-bars" role="img" aria-label="净值构成瀑布图（kW，不含内部换热）">
+<p class="chart-caption">净值构成（加热 + 冷却 + 轴功，不含内部换热）· 共用尺度 ${kw(lo === 0 ? 0 : lo)} 至 ${kw(hi)} kW</p>
+<svg class="waterfall" viewBox="0 0 ${width} ${height}" width="100%" preserveAspectRatio="xMidYMid meet">
+${tickSvg}
+<line class="zero-line" x1="${zeroX}" x2="${zeroX}" y1="${top - 4}" y2="${top + rows.length * rowH}" />
+<text class="chart-tick zero-label" x="${zeroX}" y="${top - 6}" text-anchor="middle">0</text>
+${connectors}${bars}
+</svg>
+${exchange}
+</div>`;
+}
+
+function rowGroup(r) {
+  if (r.empty || (r.kW == null && (r.value === null || r.value === undefined))) return null;
+  if (r.hint === 'exchanged') return 'internal_exchange';
+  if (r.label === 'work' || r.hint === 'work') return 'shaft_work';
+  if (r.kW == null) return null;
+  return r.kW >= 0 ? 'heating' : 'cooling';
+}
+
+function blockEnergyHTML({rows}) {
+  const by = new Map();
+  for (const r of rows || []) {
+    if (!by.has(r.block)) by.set(r.block, {block: r.block, type: r.type, status: r.status, items: []});
+    const g = by.get(r.block);
+    g.type = r.type; g.status = r.status;
+    const group = rowGroup(r);
+    if (group && r.kW != null) g.items.push({group, kW: r.kW, label: r.label});
+  }
+  const list = [...by.values()].map(b => {
+    const total = b.items.reduce((s, it) => s + Math.abs(it.kW), 0);
+    return {...b, total, signed: b.items.reduce((s, it) => s + it.kW, 0)};
+  }).sort((a, b) => b.total - a.total || a.block.localeCompare(b.block));
+  const max = Math.max(...list.map(b => b.total), 1e-9);
+  const body = list.map(b => {
+    const segs = b.items.map(it => {
+      const pct = 100 * Math.abs(it.kW) / max;
+      return `<span class="bbar-seg" data-group="${it.group}" style="width:${pct}%" title="${GROUP_LABEL[it.group]} ${kw(it.kW)} kW"></span>`;
+    }).join('');
+    const detail = b.items.length ? b.items.map(it => `${GROUP_LABEL[it.group]} ${kw(it.kW)}`).join('，') : '无负荷';
+    return `<div class="bbar" data-node="${esc(b.block)}" data-status="${esc(b.status)}" tabindex="0">
+<span class="bbar-id">${esc(b.block)}</span>
+<span class="bbar-type">${esc(b.type)}</span>
+<span class="state-badge" data-state="${esc(b.status)}">${esc(STATE_ZH[b.status] || b.status)}</span>
+<div class="bbar-track" aria-hidden="true">${segs}</div>
+<span class="bbar-val">${b.items.length ? kw(b.signed) + ' kW' : '—'}<small>${esc(detail)}</small></span>
+</div>`;
+  }).join('');
+  return `<div class="block-energy"><h4>各块能量</h4>
+<p class="energy-note">按 |kW| 从大到小，颜色与合计一致，看得出哪些块在拉动合计。缺失为 —，不当 0。</p>
+${body || '<p class="energy-note">没有块能量读数。</p>'}
+</div>`;
 }
 
 function energyTableHTML({rows, totals, totalsComplete}, caption = '') {
@@ -102,7 +211,7 @@ const ENERGY_NOTE = 'kW 由原生单位换算；缺失为 —，不当 0。净�
 export function energySummaryHTML(energy) {
   return `<section class="energy-panel"><h3>能量合计</h3>
 <p class="energy-note">${ENERGY_NOTE}</p>
-${energyKpisHTML(energy)}${energyBarsHTML(energy)}</section>`;
+${energyKpisHTML(energy)}${energyBarsHTML(energy)}${blockEnergyHTML(energy)}</section>`;
 }
 
 export function energyHTML({rows, totals, totalsComplete}) {
@@ -110,6 +219,7 @@ export function energyHTML({rows, totals, totalsComplete}) {
 <p class="energy-note">${ENERGY_NOTE}</p>
 ${energyKpisHTML({totals})}
 ${energyBarsHTML({totals, totalsComplete})}
+${blockEnergyHTML({rows})}
 ${energyTableHTML({rows, totals, totalsComplete}, "逐块能量表")}</section>`;
 }
 
@@ -145,11 +255,11 @@ export function skippedHTML(advice) {
   return `<section class="advice-skipped"><h3>跳过的检查</h3>${body}</section>`;
 }
 
-/** 最长路径分层 + 重心排序；无 graph 时按 summary 块排成一行。 */
+/** 最长路径分层 + 重心排序。仅在有 graph 时用于绘图。 */
 export function layoutFlowsheet(graph, summary) {
   const nodes = new Map();
   const edges = [];
-  const blocks = graph?.blocks?.length ? graph.blocks : (summary?.blocks || []);
+  const blocks = graph?.blocks || [];
   blocks.forEach((b, i) => nodes.set(b.id, {id: b.id, kind: 'block', type: b.type, layer: 0, ord: i}));
   const streams = graph?.streams || [];
   for (const s of streams) {
@@ -158,7 +268,7 @@ export function layoutFlowsheet(graph, summary) {
     if (z === 'BOUNDARY') { z = `out:${s.id}`; nodes.set(z, {id: z, kind: 'out', sid: s.id, layer: 0, ord: nodes.size}); }
     if (nodes.has(a) && nodes.has(z)) edges.push({id: s.id, a, z, back: false, cls: s.class || 'MATERIAL'});
   }
-  if (!nodes.size) return {nodes, edges, width: 320, height: 120};
+  if (!nodes.size) return {nodes, edges, width: 320, height: 160};
   const adj = new Map([...nodes.keys()].map(k => [k, []]));
   edges.forEach(e => adj.get(e.a)?.push(e));
   const state = new Map();
@@ -170,7 +280,7 @@ export function layoutFlowsheet(graph, summary) {
     for (const e of fwd) { const l = nodes.get(e.a).layer + 1; if (nodes.get(e.z).layer < l) { nodes.get(e.z).layer = l; ch = true; } }
     if (!ch) break;
   }
-  const maxL = Math.max(...[...nodes.values()].map(n => n.layer));
+  const maxL = Math.max(...[...nodes.values()].map(n => n.layer), 0);
   const layers = Array.from({length: maxL + 1}, () => []);
   nodes.forEach(n => layers[n.layer].push(n));
   const pos = n => n.row ?? 0;
@@ -180,15 +290,17 @@ export function layoutFlowsheet(graph, summary) {
     L.forEach(n => { const ps = fwd.filter(e => e.z === n.id).map(e => pos(nodes.get(e.a))); n.bc = ps.length ? ps.reduce((a, b) => a + b, 0) / ps.length : n.row; });
     L.sort((a, b) => a.bc - b.bc || a.ord - b.ord).forEach((n, i) => { n.row = i; });
   });
-  const colW = 176, rowH = 100, W = 116, H = 54, padX = 56, padTop = 40, padBot = 48;
+  const colW = 152, rowH = 126, W = 120, H = 76, padX = 64, padTop = 48, padBot = 52, outExtra = 22;
   const maxN = Math.max(...layers.map(l => l.length), 1);
   layers.forEach((L, li) => L.forEach(n => {
-    n.x = padX + li * colW + (n.kind === 'block' ? W / 2 : 0);
-    n.y = padTop + (n.row + (maxN - L.length) / 2) * rowH + H / 2;
     n.w = n.kind === 'block' ? W : 14;
     n.h = n.kind === 'block' ? H : 14;
+    n.x = padX + li * colW + (n.kind === 'block' ? W / 2 : n.kind === 'out' ? outExtra : 0);
+    n.y = padTop + (n.row + (maxN - L.length) / 2) * rowH + H / 2;
   }));
-  return {nodes, edges, width: padX * 2 + Math.max(maxL, 0) * colW + W, height: padTop + maxN * rowH + padBot};
+  const width = padX * 2 + Math.max(maxL, 0) * colW + W + outExtra + 28;
+  const height = padTop + maxN * rowH + padBot;
+  return {nodes, edges, width, height};
 }
 
 function blockStatus(summary, id) {
@@ -201,21 +313,53 @@ function blockKw(summary, id) {
   if (!vals.length) return null;
   return vals.reduce((a, c) => a + c, 0);
 }
+function attachX(n, towardX) {
+  if (n.kind !== 'block') return n.x;
+  return towardX >= n.x ? n.x + n.w / 2 : n.x - n.w / 2;
+}
+function cubicPoint(x0, y0, x1, y1, x2, y2, x3, y3, t) {
+  const u = 1 - t, uu = u * u, tt = t * t;
+  return {
+    x: uu * u * x0 + 3 * uu * t * x1 + 3 * u * tt * x2 + tt * t * x3,
+    y: uu * u * y0 + 3 * uu * t * y1 + 3 * u * tt * y2 + tt * t * y3,
+  };
+}
 
 export function flowsheetHTML(graph, summary, advice) {
-  const hasGraph = !!(graph && graph.blocks);
+  const hasGraph = !!(graph && graph.blocks && graph.blocks.length);
+  if (!hasGraph) return '<section class="pfd-panel" id="advice-pfd" hidden></section>';
   const {nodes, edges, width, height} = layoutFlowsheet(graph, summary);
   const targets = new Set((advice?.items || []).map(i => i.target).filter(t => t && t !== 'global'));
+  const fromCount = new Map();
+  edges.forEach(e => fromCount.set(e.a, (fromCount.get(e.a) || 0) + 1));
+  const fromSeen = new Map();
   const edgeSvg = edges.map(e => {
     const a = nodes.get(e.a), z = nodes.get(e.z);
-    const d = `M${a.x},${a.y} C${(a.x + z.x) / 2},${a.y} ${(a.x + z.x) / 2},${z.y} ${z.x},${z.y}`;
-    const mx = (a.x + z.x) / 2, my = (a.y + z.y) / 2 - 8;
     const heat = e.cls && e.cls !== 'MATERIAL';
-    return `<g class="pfd-edge" data-node="${esc(e.id)}"><path d="${d}" fill="none" ${e.back || heat ? 'stroke-dasharray="6 4"' : ''} marker-end="url(#adv-arr)"/><text class="pfd-label" x="${mx}" y="${my}" text-anchor="middle">${esc(e.id)}</text></g>`;
+    let x1, y1, x2, y2, cx1, cy1, cx2, cy2;
+    if (e.back) {
+      x1 = a.x; y1 = a.y + a.h / 2; x2 = z.x; y2 = z.y + z.h / 2;
+      const midY = Math.max(a.y, z.y) + Math.max(a.h, z.h) / 2 + 36;
+      cx1 = x1; cy1 = midY; cx2 = x2; cy2 = midY;
+    } else {
+      x1 = attachX(a, z.x); y1 = a.y; x2 = attachX(z, a.x); y2 = z.y;
+      cx1 = (x1 + x2) / 2; cy1 = y1; cx2 = (x1 + x2) / 2; cy2 = y2;
+    }
+    const d = `M${x1},${y1} C${cx1},${cy1} ${cx2},${cy2} ${x2},${y2}`;
+    const tPos = z.kind === 'out' || a.kind === 'in' ? 0.72 : 0.5;
+    const pt = cubicPoint(x1, y1, cx1, cy1, cx2, cy2, x2, y2, tPos);
+    const idx = fromSeen.get(e.a) || 0;
+    fromSeen.set(e.a, idx + 1);
+    const dy = (fromCount.get(e.a) || 1) > 1 ? (idx % 2 === 0 ? -14 : 16) : (e.back ? 16 : -12);
+    const lx = pt.x, ly = pt.y + dy;
+    const lw = Math.max(24, String(e.id).length * 8 + 12), lh = 18;
+    return `<g class="pfd-edge" data-node="${esc(e.id)}"><path d="${d}" fill="none" ${e.back || heat ? 'stroke-dasharray="6 4"' : ''} marker-end="url(#adv-arr)"/>
+<g class="pfd-edge-label"><rect x="${lx - lw / 2}" y="${ly - 12}" width="${lw}" height="${lh}" rx="3"/>
+<text class="pfd-label" x="${lx}" y="${ly}" text-anchor="middle">${esc(e.id)}</text></g></g>`;
   }).join('');
   const nodeSvg = [...nodes.values()].map(n => {
     if (n.kind !== 'block') {
-      return `<g class="pfd-port" data-node="${esc(n.sid)}"><circle cx="${n.x}" cy="${n.y}" r="5"/><title>${esc(n.sid)}</title></g>`;
+      return `<g class="pfd-port" data-node="${esc(n.sid)}"><circle cx="${n.x}" cy="${n.y}" r="5.5"/><title>${esc(n.sid)}</title></g>`;
     }
     const st = blockStatus(summary, n.id);
     const cls = ['pfd-node', st === 'warning' ? 'is-warn' : '', st === 'error' ? 'is-error' : ''].filter(Boolean).join(' ');
@@ -223,22 +367,19 @@ export function flowsheetHTML(graph, summary, advice) {
     const kW = blockKw(summary, n.id);
     const duty = kW == null ? '' : `${kw(kW)} kW`;
     const dutyCls = st === 'error' ? 'pfd-duty is-error' : 'pfd-duty';
-    return `<g data-node="${esc(n.id)}" tabindex="0" role="button" aria-label="块 ${esc(n.id)}，${esc(STATE_ZH[st] || st)}">
+    return `<g data-node="${esc(n.id)}" tabindex="0" role="button" aria-label="块 ${esc(n.id)}，${esc(STATE_ZH[st] || st)}${duty ? '，' + duty : ''}">
 <rect class="${cls}" x="${n.x - n.w / 2}" y="${n.y - n.h / 2}" width="${n.w}" height="${n.h}" rx="10"/>
-<text class="pfd-id" x="${n.x}" y="${n.y - 4}" text-anchor="middle">${esc(n.id)}${mark}</text>
-<text class="pfd-type" x="${n.x}" y="${n.y + 12}" text-anchor="middle">${esc(n.type || '')}</text>
-${duty ? `<text class="${dutyCls}" x="${n.x}" y="${n.y + n.h / 2 + 14}" text-anchor="middle">${duty}</text>` : ''}</g>`;
+<text class="pfd-id" x="${n.x}" y="${n.y - 12}" text-anchor="middle">${esc(n.id)}${mark}</text>
+<text class="pfd-type" x="${n.x}" y="${n.y + 4}" text-anchor="middle">${esc(n.type || '')}</text>
+${duty ? `<text class="${dutyCls}" x="${n.x}" y="${n.y + 22}" text-anchor="middle">${duty}</text>` : ''}</g>`;
   }).join('');
-  const note = hasGraph
-    ? '来自 graph.json。点击一条建议或一条证据，会用红圈高亮对应模块；虚线是回路或非物流。◆ 表示至少有一条建议指向该块。'
-    : '没有上传 graph.json，无法画流股连线。下面按探针里的块列出，仅作对照。';
-  const body = nodes.size
-    ? `<div class="pfd-canvas"><svg viewBox="0 0 ${width} ${height}" role="img" aria-label="工艺流程图">
+  return `<section class="pfd-panel" id="advice-pfd"><h3>流程图</h3>
+<p class="energy-note">来自 graph.json。点击一条建议或一条证据，会用红圈高亮对应模块。虚线是回路或非物流。<br>带 ◆ 的块至少有一条建议。能量相关块在框内标出 kW。</p>
+<div class="pfd-canvas"><svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" style="min-width:${width}px" role="img" aria-label="工艺流程图">
 <defs><marker id="adv-arr" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z"/></marker></defs>
 ${edgeSvg}${nodeSvg}</svg></div>
-<p id="advice-hot-caption">点击一条建议或一条证据，会在流程图上高亮对应模块。</p>`
-    : `<div class="pfd-canvas"><p class="flow-missing">${note}</p></div>`;
-  return `<section class="pfd-panel" id="advice-pfd"><h3>流程图</h3><p class="energy-note">${note}</p>${body}</section>`;
+<p class="pfd-legend"><span class="lg-ok">正常</span><span class="lg-warn">警告</span><span class="lg-err">错误</span><span class="lg-hot">选中高亮</span></p>
+<p id="advice-hot-caption">点击一条建议或一条证据，会在流程图上高亮对应模块。</p></section>`;
 }
 
 export function resultHTML(result, advice, energy) {
