@@ -137,10 +137,33 @@ ${bar}
   }).join('');
   const inn = t.internal_exchange || {};
   const innInc = inn.complete === false || inn.kW == null;
-  const exchange = `<div class="exchange-row${innInc ? ' is-incomplete' : ''}" data-group="internal_exchange">
-<span class="exchange-label">内部换热</span>
-<span class="exchange-bar" aria-hidden="true"></span>
-<span class="exchange-val">${kw(inn.kW)} kW<span class="exchange-note">不计入净值，尺度单独列出</span></span>
+  const innLo = inn.kW != null && inn.kW < 0 ? -niceMax(Math.abs(inn.kW)) : 0;
+  const innHi = inn.kW != null && inn.kW > 0 ? niceMax(Math.abs(inn.kW)) : (innLo < 0 ? 0 : niceMax(1));
+  const eLeft = 48, eRight = 64, ePlot = 400, eTop = 8, eH = 56, eWidth = eLeft + ePlot + eRight;
+  const eX = v => eLeft + ePlot * (v - innLo) / (innHi - innLo || 1);
+  const eStep = niceMax((innHi - innLo) / 4);
+  const eTicks = [innLo];
+  for (let v = innLo + eStep; v < innHi - eStep * 0.25; v = Math.round((v + eStep) * 1e6) / 1e6) eTicks.push(v);
+  if (eTicks[eTicks.length - 1] !== innHi) eTicks.push(innHi);
+  const eTickSvg = eTicks.map(v => {
+    const x = eX(v);
+    const last = v === innHi;
+    const first = v === innLo;
+    const label = v === 0 ? '0' : kw(v);
+    const anchor = last ? 'start' : first ? 'middle' : 'middle';
+    const lx = last ? x + 4 : x;
+    return `<line x1="${x}" x2="${x}" y1="${eTop + 2}" y2="${eTop + 26}" stroke="${last || first ? 'var(--ink)' : 'var(--line-soft)'}" stroke-width="${last || first ? 1.8 : 1}"/>
+<text class="chart-tick${last ? ' exchange-max' : ''}" x="${lx}" y="${eTop + 42}" text-anchor="${anchor}">${label}${last ? ' kW' : ''}</text>`;
+  }).join('');
+  const eBar = inn.kW == null ? '' : `<rect class="exchange-bar" data-group="internal_exchange" x="${Math.min(eX(0), eX(inn.kW))}" y="${eTop + 6}" width="${Math.max(Math.abs(eX(inn.kW) - eX(0)), 2)}" height="16" rx="3" fill="var(--energy-internal-exchange)"/>`;
+  const exchange = `<div class="exchange-panel${innInc ? ' is-incomplete' : ''}" data-group="internal_exchange">
+<div class="exchange-head"><strong>内部换热</strong><span class="exchange-callout">不计入净值 · 尺度不同</span></div>
+<p class="exchange-kpi">${kw(inn.kW)} <span>kW</span></p>
+<svg class="exchange-axis" viewBox="0 0 ${eWidth} ${eH}" width="100%" preserveAspectRatio="xMidYMid meet" aria-label="内部换热尺度 ${kw(innLo)} 至 ${kw(innHi)} kW">
+<line x1="${eX(innLo)}" x2="${eX(innHi)}" y1="${eTop + 14}" y2="${eTop + 14}" stroke="var(--ink)" stroke-width="1.2"/>
+${eTickSvg}${eBar}
+</svg>
+<p class="exchange-caption">本条尺度是 ${kw(innLo)} 至 ${kw(innHi)} kW，不能与上方净值瀑布图的 ${kw(lo === 0 ? 0 : lo)} 至 ${kw(hi)} kW 比长短。</p>
 </div>`;
   return `<div class="energy-bars" role="img" aria-label="净值构成瀑布图（kW，不含内部换热）">
 <p class="chart-caption">净值构成（加热 + 冷却 + 轴功，不含内部换热）· 共用尺度 ${kw(lo === 0 ? 0 : lo)} 至 ${kw(hi)} kW</p>
@@ -290,7 +313,7 @@ export function layoutFlowsheet(graph, summary) {
     L.forEach(n => { const ps = fwd.filter(e => e.z === n.id).map(e => pos(nodes.get(e.a))); n.bc = ps.length ? ps.reduce((a, b) => a + b, 0) / ps.length : n.row; });
     L.sort((a, b) => a.bc - b.bc || a.ord - b.ord).forEach((n, i) => { n.row = i; });
   });
-  const colW = 152, rowH = 126, W = 120, H = 76, padX = 64, padTop = 48, padBot = 52, outExtra = 22;
+  const colW = 152, rowH = 126, W = 120, H = 86, padX = 64, padTop = 48, padBot = 52, outExtra = 22;
   const maxN = Math.max(...layers.map(l => l.length), 1);
   layers.forEach((L, li) => L.forEach(n => {
     n.w = n.kind === 'block' ? W : 14;
@@ -363,15 +386,16 @@ export function flowsheetHTML(graph, summary, advice) {
     }
     const st = blockStatus(summary, n.id);
     const cls = ['pfd-node', st === 'warning' ? 'is-warn' : '', st === 'error' ? 'is-error' : ''].filter(Boolean).join(' ');
-    const mark = targets.has(n.id) ? ' ◆' : '';
     const kW = blockKw(summary, n.id);
     const duty = kW == null ? '' : `${kw(kW)} kW`;
     const dutyCls = st === 'error' ? 'pfd-duty is-error' : 'pfd-duty';
-    return `<g data-node="${esc(n.id)}" tabindex="0" role="button" aria-label="块 ${esc(n.id)}，${esc(STATE_ZH[st] || st)}${duty ? '，' + duty : ''}">
+    const mark = targets.has(n.id) ? `<text class="pfd-mark" x="${n.x + n.w / 2 - 10}" y="${n.y - n.h / 2 + 14}" text-anchor="middle">◆</text>` : '';
+    return `<g data-node="${esc(n.id)}" tabindex="0" role="button" aria-label="块 ${esc(n.id)}，${esc(STATE_ZH[st] || st)}${duty ? '，' + duty : ''}${targets.has(n.id) ? '，有建议' : ''}">
 <rect class="${cls}" x="${n.x - n.w / 2}" y="${n.y - n.h / 2}" width="${n.w}" height="${n.h}" rx="10"/>
-<text class="pfd-id" x="${n.x}" y="${n.y - 12}" text-anchor="middle">${esc(n.id)}${mark}</text>
-<text class="pfd-type" x="${n.x}" y="${n.y + 4}" text-anchor="middle">${esc(n.type || '')}</text>
-${duty ? `<text class="${dutyCls}" x="${n.x}" y="${n.y + 22}" text-anchor="middle">${duty}</text>` : ''}</g>`;
+${mark}
+<text class="pfd-id" x="${n.x}" y="${n.y - 10}" text-anchor="middle">${esc(n.id)}</text>
+${n.type ? `<text class="pfd-type" x="${n.x}" y="${n.y + 6}" text-anchor="middle">${esc(n.type)}</text>` : ''}
+${duty ? `<text class="${dutyCls}" x="${n.x}" y="${n.y + 24}" text-anchor="middle">${duty}</text>` : ''}</g>`;
   }).join('');
   return `<section class="pfd-panel" id="advice-pfd"><h3>流程图</h3>
 <p class="energy-note">来自 graph.json。点击一条建议或一条证据，会用红圈高亮对应模块。虚线是回路或非物流。<br>带 ◆ 的块至少有一条建议。能量相关块在框内标出 kW。</p>
