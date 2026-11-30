@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {advise, blockFromPath, classifyBundle, energyRows, loadRules, upgradeSummary, AdviceInputError, num} from '../analysis_web/aspen-advice.mjs';
-import {adviceHTML, energyHTML, headerHTML} from '../analysis_web/aspen-advice-view.mjs';
+import {adviceHTML, energyHTML, headerHTML, skippedHTML, flowsheetHTML, resultHTML, resolvePointer, layoutFlowsheet} from '../analysis_web/aspen-advice-view.mjs';
 import {readZipJson} from '../analysis_web/aspen-zip.mjs';
 const FIX = new URL('../aspen_study/tests/fixtures/probe/', import.meta.url);
 const load = async n => JSON.parse(await readFile(new URL(n, FIX), 'utf8'));
@@ -154,4 +154,54 @@ test('live 1.1 outputs (heatrecovery, mch, Methane Pyrolysis, no-result membrane
   }
   const mem = await L('membrane.advice.json');
   assert.ok(mem.items.some(i => i.id === 'status.error' && i.severity === 'critical'));
+});
+
+test('skippedHTML lists reason_zh when graph and roles are missing', async () => {
+  const s = await load('heatrecovery.probe-summary.json');
+  const adv = advise(s, null, null, rules);
+  const html = skippedHTML(adv);
+  assert.match(html, /因为没上传 graph\.json/);
+  assert.match(html, /因为没上传 roles\.json/);
+  assert.ok(adv.skipped.every(x => html.includes(x.reason_zh)));
+  assert.ok(html.includes('heat-integration.overlap'));
+  assert.ok(!skippedHTML({skipped: []}));
+});
+
+test('energyHTML shows signed comparison bars and keeps the detailed table', async () => {
+  const s = await load('heatrecovery.probe-summary.json');
+  const html = energyHTML(energyRows(s));
+  assert.match(html, /class="energy-kpi"/);
+  assert.match(html, /class="energy-bars"/);
+  assert.match(html, /data-group="heating"/);
+  assert.match(html, /data-group="overall"/);
+  assert.match(html, /内部换热/);
+  assert.match(html, /净值/);
+  assert.match(html, /已验证/);
+  assert.match(html, /class="energy-table"/);
+});
+
+test('flowsheetHTML draws graph blocks and resolvePointer maps evidence to a block id', async () => {
+  const s = await load('heatrecovery.probe-summary.json');
+  const g = await load('heatrecovery.graph.json');
+  const r = await load('heatrecovery.roles.json');
+  const adv = advise(s, g, r, rules);
+  const html = flowsheetHTML(g, s, adv);
+  assert.match(html, /data-node="COOLER"/);
+  assert.match(html, /data-node="FEED"/);
+  const laid = layoutFlowsheet(g, s);
+  assert.ok(laid.nodes.has('REACTOR'));
+  assert.ok(laid.edges.length >= g.streams.length);
+  const ptr = resolvePointer('probe-summary.json#/blocks/1/status', {summary: s, graph: g, roles: r});
+  assert.equal(ptr.ok, true);
+  assert.equal(ptr.highlight, s.blocks[1].id);
+  assert.equal(ptr.value, s.blocks[1].status);
+  const missing = resolvePointer('graph.json#/blocks/0/id', {summary: s});
+  assert.equal(missing.ok, false);
+  assert.match(missing.why, /没上传 graph\.json/);
+  const result = {summary: s, graph: g, roles: r, names: {summary: 'probe-summary.json', graph: 'graph.json', roles: 'roles.json'}, warnings: []};
+  const page = resultHTML(result, adv, energyRows(s));
+  assert.match(page, /data-highlight="COOLER"/);
+  assert.match(page, /id="advice-pfd"/);
+  assert.ok(page.indexOf('energy-kpis') < page.indexOf('模型建议') < page.lastIndexOf('energy-table'));
+  assert.ok(!page.includes('<img src=x'));
 });
