@@ -34,6 +34,13 @@ function show(error) {
   box.textContent = error || '';
 }
 
+function setDropCollapsed(on) {
+  const drop = $('#advice-drop');
+  if (!drop) return;
+  drop.classList.toggle('is-collapsed', on);
+  drop.setAttribute('aria-expanded', on ? 'false' : 'true');
+}
+
 function bindAdviceView(root, view, docs) {
   const setHot = id => {
     root.querySelectorAll('.is-active, .is-current').forEach(el => el.classList.remove('is-active', 'is-current'));
@@ -98,10 +105,12 @@ export async function analyze(docsOrFiles, {isFiles = true} = {}) {
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     };
     $('#advice-status').textContent = `完成：${advice.counts.total} 条（严重 ${advice.counts.critical}，警告 ${advice.counts.warn}）。文件只在本机浏览器里处理，没有上传。`;
+    setDropCollapsed(true);
   } catch (e) {
     $('#advice-out').innerHTML = '';
     $('#advice-download').hidden = true;
     $('#advice-status').textContent = '';
+    setDropCollapsed(false);
     show(e && e.name === 'AdviceInputError' ? e.message : '处理失败：' + (e && e.message ? e.message : e));
   }
 }
@@ -118,4 +127,5 @@ input.addEventListener('change', () => input.files.length && analyze([...input.f
 ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); delete drop.dataset.active; }));
 drop.addEventListener('drop', e => e.dataTransfer.files.length && analyze([...e.dataTransfer.files]));
 $('#advice-example').addEventListener('click', () => loadExample().catch(e => show('示例加载失败：' + e.message)));
+$('#advice-reopen').addEventListener('click', () => setDropCollapsed(false));
 if (new URLSearchParams(location.search).has('example')) loadExample().catch(e => show('示例加载失败：' + e.message));
