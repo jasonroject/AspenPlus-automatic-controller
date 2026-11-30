@@ -34,6 +34,52 @@ function show(error) {
   box.textContent = error || '';
 }
 
+function bindAdviceView(root, view, docs) {
+  const setHot = id => {
+    root.querySelectorAll('.is-active, .is-current').forEach(el => el.classList.remove('is-active', 'is-current'));
+    const cap = root.querySelector('#advice-hot-caption');
+    if (!id || id === 'global') {
+      if (cap) cap.textContent = '点击一条建议或一条证据，会在流程图上高亮对应模块。';
+      return;
+    }
+    root.querySelectorAll(`[data-node="${CSS.escape(id)}"]`).forEach(el => {
+      el.classList.add('is-active');
+      el.querySelectorAll('.pfd-node').forEach(n => n.classList.add('is-active'));
+    });
+    if (cap) cap.textContent = '当前高亮：' + id;
+    root.querySelector(`[data-node="${CSS.escape(id)}"]`)?.scrollIntoView({block: 'nearest', inline: 'nearest'});
+  };
+  const pfd = root.querySelector('#advice-pfd');
+  if (pfd) pfd.hidden = false;
+  root.addEventListener('click', e => {
+    const ev = e.target.closest('.ev-item');
+    if (ev) {
+      e.stopPropagation();
+      ev.classList.add('is-current');
+      const resolved = view.resolvePointer(ev.dataset.path, docs);
+      const item = ev.closest('.advice-item');
+      if (item) item.classList.add('is-current');
+      setHot(ev.dataset.highlight || resolved.highlight || item?.dataset.target);
+      return;
+    }
+    const node = e.target.closest('[data-node]');
+    if (node) {
+      setHot(node.dataset.node);
+      const item = root.querySelector(`.advice-item[data-target="${CSS.escape(node.dataset.node)}"]`);
+      if (item) {
+        item.classList.add('is-current');
+        item.scrollIntoView({block: 'nearest'});
+      }
+      return;
+    }
+    const item = e.target.closest('.advice-item');
+    if (item) {
+      item.classList.add('is-current');
+      setHot(item.dataset.target);
+    }
+  });
+}
+
 export async function analyze(docsOrFiles, {isFiles = true} = {}) {
   show('');
   $('#advice-status').textContent = '分析中…';
@@ -42,7 +88,9 @@ export async function analyze(docsOrFiles, {isFiles = true} = {}) {
     const docs = isFiles ? await filesToDocs(docsOrFiles, core) : docsOrFiles;
     const result = core.classifyBundle(docs, rules);
     const advice = core.advise(result.summary, result.graph, result.roles, rules);
-    $('#advice-out').innerHTML = view.headerHTML(result, advice) + '<h3>模型建议</h3>' + view.adviceHTML(advice) + '<h3>能量表</h3>' + view.energyHTML(core.energyRows(result.summary));
+    const out = $('#advice-out');
+    out.innerHTML = view.resultHTML(result, advice, core.energyRows(result.summary));
+    bindAdviceView(out, view, {summary: result.summary, graph: result.graph, roles: result.roles});
     $('#advice-download').hidden = false;
     $('#advice-download').onclick = () => {
       const a = document.createElement('a');
@@ -72,3 +120,4 @@ input.addEventListener('change', () => input.files.length && analyze([...input.f
 ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); delete drop.dataset.active; }));
 drop.addEventListener('drop', e => e.dataTransfer.files.length && analyze([...e.dataTransfer.files]));
 $('#advice-example').addEventListener('click', () => loadExample().catch(e => show('示例加载失败：' + e.message)));
+if (new URLSearchParams(location.search).has('example')) loadExample().catch(e => show('示例加载失败：' + e.message));
