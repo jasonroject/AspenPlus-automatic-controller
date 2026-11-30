@@ -178,6 +178,10 @@ test('energyHTML shows signed comparison bars and keeps the detailed table', asy
   assert.match(html, /净值/);
   assert.match(html, /已验证/);
   assert.match(html, /class="energy-table"/);
+  assert.match(html, /class="block-energy"/);
+  assert.match(html, /class="zero-line"/);
+  assert.match(html, /HEATCHAG/);
+  assert.match(html, /不计入净值/);
 });
 
 test('flowsheetHTML draws graph blocks and resolvePointer maps evidence to a block id', async () => {
@@ -188,6 +192,12 @@ test('flowsheetHTML draws graph blocks and resolvePointer maps evidence to a blo
   const html = flowsheetHTML(g, s, adv);
   assert.match(html, /data-node="COOLER"/);
   assert.match(html, /data-node="FEED"/);
+  assert.match(html, />S8</);
+  assert.doesNotMatch(html, / hidden/);
+  const hidden = flowsheetHTML(null, s, adv);
+  assert.match(hidden, /id="advice-pfd"/);
+  assert.match(hidden, /hidden/);
+  assert.doesNotMatch(hidden, /data-node=/);
   const laid = layoutFlowsheet(g, s);
   assert.ok(laid.nodes.has('REACTOR'));
   assert.ok(laid.edges.length >= g.streams.length);

@@ -49,8 +49,6 @@ function bindAdviceView(root, view, docs) {
     if (cap) cap.textContent = '当前高亮：' + id;
     root.querySelector(`[data-node="${CSS.escape(id)}"]`)?.scrollIntoView({block: 'nearest', inline: 'nearest'});
   };
-  const pfd = root.querySelector('#advice-pfd');
-  if (pfd) pfd.hidden = false;
   root.addEventListener('click', e => {
     const ev = e.target.closest('.ev-item');
     if (ev) {
