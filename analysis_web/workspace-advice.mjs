@@ -31,7 +31,7 @@ function partsOf(docs) {
   return labels.join(' + ') || 'probe';
 }
 
-async function filesToDocs(files) {
+export async function filesToDocs(files) {
   const docs = [];
   for (const f of files) {
     if (f.size > MAX_FILE) throw new AdviceInputError(zh ? `“${f.name}”超过 40 MB，不像是体检文件。` : `“${f.name}” is over 40 MB and does not look like a probe file.`);
@@ -111,6 +111,7 @@ function mount() {
       const docs = await filesToDocs([...files.files]);
       classifyBundle(docs, await loadRules());
       if (!writeAdviceBundle(docs, {source: 'workspace'})) throw new Error(zh ? '无法把结果包写入本机会话。' : 'Could not store the bundle in this browser session.');
+      window.dispatchEvent(new Event('workspace-bundle-change'));
       refresh();
     } catch (e) {
       setStatus(status, T.fail(e && e.message ? e.message : String(e)), 'error');
