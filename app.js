@@ -1179,5 +1179,22 @@ $(".brand").addEventListener("click", (event) => {
 });
 
 window.analysisScreening = { paretoFront, rankCandidates };
-switchView("overview");
-initialize();
+window.bootHtlArchive = function () {
+  if (window.__htlArchiveBooted) return;
+  window.__htlArchiveBooted = true;
+  switchView("overview");
+  initialize();
+};
+function shouldBootHtlArchive() {
+  try {
+    const q = new URLSearchParams(location.search);
+    if (q.get("example") === "htl") return true;
+    if (q.get("mode") === "generic" || q.get("mode") === "empty" || q.get("example") === "probe") return false;
+    const raw = sessionStorage.getItem("process-studio-workspace-mode-v1") || localStorage.getItem("process-studio-workspace-mode-v1");
+    const state = raw ? JSON.parse(raw) : null;
+    return Boolean(state && state.version === 1 && state.mode === "htl-example");
+  } catch {
+    return false;
+  }
+}
+if (shouldBootHtlArchive()) window.bootHtlArchive();

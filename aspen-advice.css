@@ -3,7 +3,8 @@
    This file loads last on aspen-advice.html and overrides the monochrome theme
    on this page only. Do not use pale tints as status backgrounds. */
 
-body.process-workbench.advice-vivid {
+body.process-workbench.advice-vivid,
+.advice-host {
   --ink: #121212;
   --ink-soft: #2C2C2C;
   --muted: #3D3D3D;
@@ -48,12 +49,12 @@ body.process-workbench.advice-vivid {
   color: var(--ink);
 }
 
-body.advice-vivid .workspace { background: var(--canvas); }
-body.advice-vivid .workspace main {
+:is(body.advice-vivid, .advice-host) .workspace { background: var(--canvas); }
+:is(body.advice-vivid, .advice-host) .workspace main {
   max-width: 1120px;
   padding: 32px 36px 80px;
 }
-body.advice-vivid #main h1 {
+:is(body.advice-vivid, .advice-host) #main h1 {
   font-size: 34px;
   font-weight: 750;
   letter-spacing: -0.03em;
@@ -61,15 +62,15 @@ body.advice-vivid #main h1 {
   margin: 0 0 10px;
   line-height: 1.15;
 }
-body.advice-vivid #main .lead,
-body.advice-vivid #main > p {
+:is(body.advice-vivid, .advice-host) #main .lead,
+:is(body.advice-vivid, .advice-host) #main > p {
   color: var(--ink-soft);
   font-size: 15px;
   max-width: 62ch;
   margin: 0 0 22px;
 }
-body.advice-vivid #main .lead code,
-body.advice-vivid #main code {
+:is(body.advice-vivid, .advice-host) #main .lead code,
+:is(body.advice-vivid, .advice-host) #main code {
   font-weight: 650;
   color: var(--ink);
   background: var(--paper);
@@ -371,7 +372,7 @@ body.advice-vivid #main code {
 .energy-table tbody tr[data-status="warning"] td:first-child { box-shadow: inset 6px 0 0 var(--sev-warn); }
 .energy-table tbody tr[data-status="error"] td:first-child { box-shadow: inset 6px 0 0 var(--sev-critical); }
 .energy-table tbody tr[data-status="error"] { color: var(--sev-critical); }
-body.advice-vivid .energy-table tbody tr[data-status="error"] td { color: var(--ink); opacity: .45; }
+:is(body.advice-vivid, .advice-host) .energy-table tbody tr[data-status="error"] td { color: var(--ink); opacity: .45; }
 .energy-table tfoot th, .energy-table tfoot td {
   background: #F4F1EA;
   font-weight: 750;
@@ -457,20 +458,20 @@ body.advice-vivid .energy-table tbody tr[data-status="error"] td { color: var(--
   font-weight: 650;
 }
 
-body.advice-vivid .workspace-footer { color: var(--ink-soft); border-top: 1px solid var(--line-soft); }
+:is(body.advice-vivid, .advice-host) .workspace-footer { color: var(--ink-soft); border-top: 1px solid var(--line-soft); }
 
 @media (max-width: 900px) {
   .energy-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .energy-kpi[data-group="overall"] { grid-column: 1 / -1; }
 }
 @media (max-width: 700px) {
-  body.advice-vivid .workspace main { padding: 24px 18px 60px; }
-  body.advice-vivid #main h1 { font-size: 28px; }
+  :is(body.advice-vivid, .advice-host) .workspace main { padding: 24px 18px 60px; }
+  :is(body.advice-vivid, .advice-host) #main h1 { font-size: 28px; }
   .energy-kpis { grid-template-columns: 1fr; }
 }
 
 /* —— Workbench chrome (this page does not load app.css) —— */
-body.advice-vivid .sidebar {
+:is(body.advice-vivid, .advice-host) .sidebar {
   overflow-y: auto;
   position: fixed;
   inset: 75px auto 0 0;
@@ -483,14 +484,14 @@ body.advice-vivid .sidebar {
   z-index: 20;
   border-right: 0;
 }
-body.advice-vivid .sidebar-label {
+:is(body.advice-vivid, .advice-host) .sidebar-label {
   font-size: 10px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: #C4BBA8;
   margin: 8px 10px 14px;
 }
-body.advice-vivid .nav-item {
+:is(body.advice-vivid, .advice-host) .nav-item {
   display: flex;
   align-items: center;
   width: 100%;
@@ -505,37 +506,37 @@ body.advice-vivid .nav-item {
   font-weight: 650;
   text-decoration: none;
 }
-body.advice-vivid .nav-item:hover { background: #2A2A2A; color: #fff; }
-body.advice-vivid .nav-item.active,
-body.advice-vivid .nav-item.active:hover {
+:is(body.advice-vivid, .advice-host) .nav-item:hover { background: #2A2A2A; color: #fff; }
+:is(body.advice-vivid, .advice-host) .nav-item.active,
+:is(body.advice-vivid, .advice-host) .nav-item.active:hover {
   background: #F4F1EA;
   color: var(--ink);
 }
-body.advice-vivid .sidebar-help {
+:is(body.advice-vivid, .advice-host) .sidebar-help {
   margin-top: auto;
   padding: 18px 10px 0;
   color: #C4BBA8;
   border-top: 1px solid #3A3A3A;
 }
-body.advice-vivid .sidebar-help strong { color: #F4F1EA; font-weight: 700; }
-body.advice-vivid .sidebar-help p { color: #C4BBA8; font-size: 11px; margin: 10px 0 0; }
-body.advice-vivid .sidebar-help code {
+:is(body.advice-vivid, .advice-host) .sidebar-help strong { color: #F4F1EA; font-weight: 700; }
+:is(body.advice-vivid, .advice-host) .sidebar-help p { color: #C4BBA8; font-size: 11px; margin: 10px 0 0; }
+:is(body.advice-vivid, .advice-host) .sidebar-help code {
   background: transparent;
   border-color: #6A655C;
   color: #F4F1EA;
 }
-body.advice-vivid .workspace { margin-left: 230px; background: var(--canvas); min-height: 100vh; }
-body.advice-vivid .workbench-header {
+:is(body.advice-vivid, .advice-host) .workspace { margin-left: 230px; background: var(--canvas); min-height: 100vh; }
+:is(body.advice-vivid, .advice-host) .workbench-header {
   background: var(--ink);
   border-bottom: 0;
   color: #F4F1EA;
 }
-body.advice-vivid .workbench-header .wordmark { color: #F4F1EA; }
-body.advice-vivid .workbench-header nav a { color: #C4BBA8; }
-body.advice-vivid .workbench-header nav a:hover { color: #F4F1EA; }
+:is(body.advice-vivid, .advice-host) .workbench-header .wordmark { color: #F4F1EA; }
+:is(body.advice-vivid, .advice-host) .workbench-header nav a { color: #C4BBA8; }
+:is(body.advice-vivid, .advice-host) .workbench-header nav a:hover { color: #F4F1EA; }
 @media (max-width: 1000px) {
-  body.advice-vivid .sidebar { position: static; width: auto; inset: auto; flex-direction: row; }
-  body.advice-vivid .workspace { margin-left: 0; }
+  :is(body.advice-vivid, .advice-host) .sidebar { position: static; width: auto; inset: auto; flex-direction: row; }
+  :is(body.advice-vivid, .advice-host) .workspace { margin-left: 0; }
 }
 
 /* —— Energy comparison bars (ink-vivid tokens) —— */
