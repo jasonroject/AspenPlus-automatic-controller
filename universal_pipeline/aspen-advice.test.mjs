@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {advise, blockFromPath, classifyBundle, energyRows, loadRules, upgradeSummary, AdviceInputError, num} from '../analysis_web/aspen-advice.mjs';
+import {advise, applyHeatStreamExchange, blockFromPath, classifyBundle, energyRows, groupTotals, loadRules, upgradeSummary, AdviceInputError, num} from '../analysis_web/aspen-advice.mjs';
 import {adviceHTML, energyHTML, headerHTML, skippedHTML, flowsheetHTML, resultHTML, resolvePointer, layoutFlowsheet} from '../analysis_web/aspen-advice-view.mjs';
 import {readZipJson} from '../analysis_web/aspen-zip.mjs';
 const FIX = new URL('../aspen_study/tests/fixtures/probe/', import.meta.url);
@@ -221,4 +221,31 @@ test('flowsheetHTML draws graph blocks and resolvePointer maps evidence to a blo
   assert.match(page, /id="advice-pfd"/);
   assert.ok(page.indexOf('energy-kpis') < page.indexOf('模型建议') < page.lastIndexOf('energy-table'));
   assert.ok(!page.includes('<img src=x'));
+});
+
+test('heat-stream between combustor and RCSTR is counted once as internal exchange', async () => {
+  const block = (id, typ, kw) => ({id, type: typ, status: 'ok', per_error: [], energy: [{kind: 'heat', value: kw, unit: 'kW', kW: kw, path: `\\Data\\Blocks\\${id}\\Output\\QCALC`, verified: true}]});
+  const s = {
+    schema: 'aspen-probe/1.1', model: {file: 'm.bkp', sha256: 'a'.repeat(64), simulator: 'aspen-plus', source_unchanged: true},
+    status: {state: 'ok', run_completed: true, errors: [], warnings: [], notes: []},
+    units: {INSET: 'SI', OUTSET: 'SI'}, calorie_J: 4.1868,
+    blocks: [block('COMB', 'RStoic', -50), block('RCT', 'RCSTR', 50), block('H1', 'Heater', 5)],
+    totals_kW: {}, totals_complete: true, energy_gaps: [], unverified_paths: [], discovery: {complete: true, nodes_read: 5, unmatched_block_types: []}, cleanup: {killed_pids: []},
+  };
+  s.group_totals = groupTotals(s.blocks, true);
+  assert.equal(s.group_totals.heating.kW, 55);
+  assert.equal(s.group_totals.cooling.kW, -50);
+  const g = {schema: 'aspen-model-graph/1', model: {file: 'm.bkp', sha256: 'a'.repeat(64)},
+    blocks: [{id: 'COMB', type: 'RStoic'}, {id: 'RCT', type: 'RCSTR'}, {id: 'H1', type: 'Heater'}],
+    streams: [{id: 'Q1', class: 'HEAT', from: 'COMB', to: 'RCT'}]};
+  const out = applyHeatStreamExchange(s, g);
+  assert.equal(out.group_totals.heating.kW, 5);
+  assert.equal(out.group_totals.cooling.kW, 0);
+  assert.equal(out.group_totals.internal_exchange.kW, 50);
+  assert.equal(out.group_totals.overall.kW, 5);
+  const methane = applyHeatStreamExchange(await load('live11/methane.probe-summary.json'), await load('live11/methane.graph.json'));
+  assert.ok(methane.group_totals.heating.kW < 1);
+  assert.ok(methane.group_totals.internal_exchange.kW > 130000);
+  const adv = advise(await load('live11/methane.probe-summary.json'), await load('live11/methane.graph.json'), null, rules);
+  assert.ok(adv.items.some(i => i.id === 'energy.heat-stream-exchange' && /CH4-COMB/.test(i.detail_zh) && /Q30/.test(i.detail_zh)));
 });

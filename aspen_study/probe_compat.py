@@ -43,19 +43,74 @@ def with_block(item, text=None):
     return out
 
 
-def group_totals(rows, totals_complete=True):
+def heat_stream_block_pairs(graph):
+    """graph.json 里两端都是块（不是 BOUNDARY）的 HEAT 流股：(stream_id, from_id, to_id)。"""
+    if not graph:
+        return []
+    out = []
+    for s in graph.get("streams") or []:
+        if str(s.get("class") or "MATERIAL").upper() != "HEAT":
+            continue
+        a, z = s.get("from"), s.get("to")
+        if a and z and a != "BOUNDARY" and z != "BOUNDARY" and a != z:
+            out.append((s.get("id"), a, z))
+    return out
+
+
+def _block_heat_kW(block):
+    vals, missing = [], False
+    for e in (block or {}).get("energy") or []:
+        if e.get("kind") != "heat":
+            continue
+        if e.get("kW") is None:
+            missing = True
+        else:
+            vals.append(e["kW"])
+    if not vals and not missing:
+        return None, False
+    if missing and not vals:
+        return None, True
+    return (sum(vals) if vals else None), missing
+
+
+def group_totals(rows, totals_complete=True, graph=None):
     """逐块能量行 -> 四类合计，每类 {kW, complete}（kW）。任一成员 kW 为 null 则该类 kW 为 null、complete=false；
     overall = 外部加热 + 外部冷却（负值）+ 轴功的带符号净值，不含 internal_exchange（换热器内部换热，不计入外购）。
     overall 是净值，不是“总能耗”：要比较能耗请用 heating / cooling / shaft_work 分别看。
-    totals_complete=false（有读取缺口或未登记块类型）时所有 complete 都为 false。"""
+    totals_complete=false（有读取缺口或未登记块类型）时所有 complete 都为 false。
+    若提供 graph，两端都是块的 HEAT 流股所连块的热负荷不计入外部加热/冷却，按每次传递的 |kW| 计一次内部换热
+    （避免燃烧器+RCSTR 这类热流股两端的 QCALC 被算两次）。"""
     t = {"heating": 0.0, "cooling": 0.0, "shaft_work": 0.0, "internal_exchange": 0.0}
     broken = set()
+    paired = set()
+    if graph:
+        by_id = {r["id"]: r for r in rows}
+        for _sid, a, z in heat_stream_block_pairs(graph):
+            ba, bz = by_id.get(a), by_id.get(z)
+            if not ba or not bz:
+                continue
+            ka, ma = _block_heat_kW(ba)
+            kz, mz = _block_heat_kW(bz)
+            if ka is None and kz is None and not ma and not mz:
+                continue
+            paired.add(a)
+            paired.add(z)
+            if ma or mz:
+                broken.add("internal_exchange")
+            if ka is None and kz is None:
+                continue
+            if ka is not None and kz is not None:
+                t["internal_exchange"] += (abs(ka) + abs(kz)) / 2.0
+            else:
+                t["internal_exchange"] += abs(ka if ka is not None else kz)
     for r in rows:
         for e in r["energy"]:
-            if e.get("role_hint") == "exchanged":
-                key = "internal_exchange"
-            elif e["kind"] == "work":
+            if e["kind"] == "work":
                 key = "shaft_work"
+            elif r["id"] in paired:
+                continue
+            elif e.get("role_hint") == "exchanged":
+                key = "internal_exchange"
             else:
                 key = "heating" if e["value"] >= 0 else "cooling"
             if e["kW"] is None:
@@ -67,6 +122,28 @@ def group_totals(rows, totals_complete=True):
     bad = any(k in broken for k in ext)
     out["overall"] = {"kW": None if bad else round(sum(t[k] for k in ext), 6), "complete": bool(totals_complete) and not bad}
     return out
+
+
+def apply_heat_stream_exchange(summary, graph):
+    """深拷贝 summary：把块-块 HEAT 流股两端的 heat 项标成 role_hint=exchanged，并按 graph 重算 group_totals。
+    没有 graph 或没有这类流股时，只返回拷贝（不改合计）。不发明数值。"""
+    s = copy.deepcopy(summary)
+    if not graph:
+        return s
+    pairs = heat_stream_block_pairs(graph)
+    if not pairs:
+        return s
+    by_id = {b["id"]: b for b in s.get("blocks") or []}
+    for _sid, a, z in pairs:
+        for bid in (a, z):
+            b = by_id.get(bid)
+            if not b:
+                continue
+            for e in b.get("energy") or []:
+                if e.get("kind") == "heat" and e.get("role_hint") != "exchanged":
+                    e["role_hint"] = "exchanged"
+    s["group_totals"] = group_totals(s.get("blocks") or [], s.get("totals_complete", True), graph)
+    return s
 
 
 def _verified_by_recipe(block_type, path):

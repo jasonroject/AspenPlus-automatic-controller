@@ -18,7 +18,7 @@ from pathlib import Path
 from .adapters.aspen_com import AspenPlusCOMAdapter
 from .adapters.aspen_rules import to_kW
 from .adapters.errors import AspenError
-from .probe_compat import PER_ERROR_CAP, SCHEMA, SKIP_LINES, group_totals, with_block
+from .probe_compat import PER_ERROR_CAP, SCHEMA, SKIP_LINES, apply_heat_stream_exchange, group_totals, with_block
 from .schema_check import validate
 
 HINT_ZH = {"exchanged": "内部换热", "condenser": "冷凝器", "reboiler": "再沸器"}
@@ -85,7 +85,7 @@ def build_summary(graph, adapter, rows, report, elapsed, calorie_J, source_uncha
     unverified = [with_block(u) for u in unverified]
     complete = not gaps and not discovery.get("unmatched_block_types")
     disc = {k: discovery[k] for k in ("mode", "nodes_read", "complete", "unmatched_block_types") if k in discovery}
-    return {"schema": SCHEMA,
+    summary = {"schema": SCHEMA,
             "created": datetime.now().astimezone().isoformat(timespec="seconds"),
             "model": dict(graph["model"], source_unchanged=source_unchanged),
             "status": {"state": report["state"], "run_completed": report["run_completed"], "errors": report["errors"],
@@ -96,12 +96,13 @@ def build_summary(graph, adapter, rows, report, elapsed, calorie_J, source_uncha
             "blocks": rows,
             "totals_kW": totals_kW(rows),
             "totals_complete": complete,
-            "group_totals": group_totals(rows, complete),
+            "group_totals": group_totals(rows, complete, graph),
             "energy_gaps": gaps,
             "unverified_paths": unverified,
             "discovery": disc,
             "cleanup": {"killed_pids": adapter.cleaned_pids()},
             "elapsed_seconds": round(elapsed, 1)}
+    return apply_heat_stream_exchange(summary, graph)
 
 
 def write_json(path, data):

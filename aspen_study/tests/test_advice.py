@@ -9,7 +9,7 @@ from pathlib import Path
 from aspen_study import advice as A
 from aspen_study.adapters import aspen_rules as R
 from aspen_study.cli import main as cli_main
-from aspen_study.probe_compat import group_totals, upgrade_summary
+from aspen_study.probe_compat import apply_heat_stream_exchange, group_totals, upgrade_summary
 from aspen_study.schema_check import validate
 
 from .helpers import HAS_NODE
@@ -115,6 +115,9 @@ def cases():
         "energy.hotspot": (summary([heater("A", 10.0), heater("B", -5.0), heater("C", 0.2)]), None, None),
         "energy.warning-share": (summary([heater("A", 10.0, status="warning", lines=["x"]), heater("B", 5.0)]), None, None),
         "energy.internal-exchange": (summary([heater("X", 3.0, hint="exchanged", typ="HeatX"), heater("A", 1.0)]), None, None),
+        "energy.heat-stream-exchange": (summary([heater("COMB", -50.0, typ="RStoic"), heater("RCT", 50.0, typ="RCSTR")]),
+            graph([{"id": "COMB", "type": "RStoic"}, {"id": "RCT", "type": "RCSTR"}],
+                  [{"id": "Q1", "class": "HEAT", "from": "COMB", "to": "RCT"}]), None),
         "energy.none": (summary([blk("M", "Mixer")]), None, None),
         "energy.block-missing": (summary([blk("P1", "Pump"), heater("A", 1.0)]), None, None),
         "heat-integration.overlap": (summary(hx()), gr_overlap, None),
@@ -274,7 +277,7 @@ class RuleDetails(unittest.TestCase):
 class RequiresAndSkipped(unittest.TestCase):
     """规则表的 requires（graph / roles）：缺输入的规则整条跳过并登记在 skipped，不再产生“缺 roles”之类的建议条目。"""
 
-    GRAPH_RULES = {"heat-integration.overlap", "heat-integration.none", "heat-integration.data-missing", "convergence.mass-balance"}
+    GRAPH_RULES = {"heat-integration.overlap", "heat-integration.none", "heat-integration.data-missing", "convergence.mass-balance", "energy.heat-stream-exchange"}
     ROLES_RULES = {"lca-readiness.roles-draft", "lca-readiness.no-product", "lca-readiness.multi-product", "lca-readiness.no-functional-unit",
                    "lca-readiness.fu-stream-mismatch", "lca-readiness.product-low-confidence", "lca-readiness.utility-guess", "lca-readiness.no-factor-key"}
 
@@ -522,3 +525,59 @@ class ExportedSchemas(unittest.TestCase):
         ex = REPO / "analysis_web" / "data" / "aspen-probe-example"
         for name, fx in (("probe-summary.json", "heatrecovery.probe-summary.json"), ("graph.json", "heatrecovery.graph.json"), ("roles.json", "heatrecovery.roles.json")):
             self.assertEqual(json.loads((ex / name).read_text(encoding="utf-8")), load(fx))
+
+
+class HeatStreamExchange(unittest.TestCase):
+    """燃烧器/加热块与 RCSTR 用 HEAT 流股相连时，两端 QCALC 不得记入外部加热和冷却各一次。"""
+
+    def _pair(self, q=50.0):
+        comb = heater("COMB", -q, typ="RStoic")
+        rx = heater("RCT", q, typ="RCSTR")
+        ext = heater("H1", 5.0)
+        s = summary([comb, rx, ext])
+        g = {"schema": "aspen-model-graph/1", "model": {"file": "m.bkp", "sha256": SHA},
+             "blocks": [{"id": "COMB", "type": "RStoic"}, {"id": "RCT", "type": "RCSTR"}, {"id": "H1", "type": "Heater"}],
+             "streams": [{"id": "Q1", "class": "HEAT", "from": "COMB", "to": "RCT"},
+                         {"id": "S1", "class": "MATERIAL", "from": "BOUNDARY", "to": "COMB"}]}
+        return s, g
+
+    def test_pair_is_counted_once_as_internal_exchange(self):
+        s, g = self._pair(50.0)
+        before = s["group_totals"]
+        self.assertAlmostEqual(before["heating"]["kW"], 55.0, places=5)  # RCT 50 + H1 5, double-counted
+        self.assertAlmostEqual(before["cooling"]["kW"], -50.0, places=5)
+        self.assertAlmostEqual(before["overall"]["kW"], 5.0, places=5)
+        out = apply_heat_stream_exchange(s, g)
+        after = out["group_totals"]
+        self.assertAlmostEqual(after["heating"]["kW"], 5.0, places=5)
+        self.assertAlmostEqual(after["cooling"]["kW"], 0.0, places=5)
+        self.assertAlmostEqual(after["internal_exchange"]["kW"], 50.0, places=5)
+        self.assertAlmostEqual(after["overall"]["kW"], 5.0, places=5)
+        self.assertEqual(next(e["role_hint"] for e in next(b for b in out["blocks"] if b["id"] == "COMB")["energy"]), "exchanged")
+        self.assertEqual(next(e["role_hint"] for e in next(b for b in out["blocks"] if b["id"] == "RCT")["energy"]), "exchanged")
+        self.assertIsNone(next(e.get("role_hint") for e in next(b for b in s["blocks"] if b["id"] == "COMB")["energy"]))
+
+    def test_boundary_heat_stream_stays_external(self):
+        s = summary([heater("H1", -8.0)])
+        g = {"schema": "aspen-model-graph/1", "model": {"file": "m.bkp", "sha256": SHA},
+             "blocks": [{"id": "H1", "type": "Heater"}],
+             "streams": [{"id": "Qb", "class": "HEAT", "from": "H1", "to": "BOUNDARY"}]}
+        out = apply_heat_stream_exchange(s, g)
+        self.assertAlmostEqual(out["group_totals"]["cooling"]["kW"], -8.0, places=5)
+        self.assertAlmostEqual(out["group_totals"]["internal_exchange"]["kW"], 0.0, places=5)
+
+    def test_heatrecovery_unchanged_without_block_heat_streams(self):
+        s, g = load("heatrecovery.probe-summary.json"), load("heatrecovery.graph.json")
+        out = apply_heat_stream_exchange(s, g)
+        self.assertEqual(out["group_totals"], s["group_totals"])
+
+    def test_methane_combustor_rcstr_q30_no_longer_inflates_heating_and_cooling(self):
+        s, g = load("live11/methane.probe-summary.json"), load("live11/methane.graph.json")
+        before, after = s["group_totals"], apply_heat_stream_exchange(s, g)["group_totals"]
+        self.assertGreater(before["heating"]["kW"], 60000)
+        self.assertLess(after["heating"]["kW"], 1)
+        self.assertAlmostEqual(before["heating"]["kW"] + before["cooling"]["kW"], after["cooling"]["kW"], places=2)
+        self.assertGreater(after["internal_exchange"]["kW"], before["internal_exchange"]["kW"] + 60000)
+        adv = A.advise(s, g, None)
+        self.assertIn("energy.heat-stream-exchange", {it["id"] for it in adv["items"]})
+        self.assertTrue(any("CH4-COMB" in (it.get("detail_zh") or "") and "Q30" in (it.get("detail_zh") or "") for it in adv["items"] if it["id"] == "energy.heat-stream-exchange"))

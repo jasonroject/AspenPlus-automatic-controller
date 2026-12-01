@@ -36,11 +36,11 @@
      "path": "probe-summary.json#/group_totals",
      "value": {
       "heating": {
-       "kW": 80907.29078,
+       "kW": 0.0,
        "complete": false
       },
       "cooling": {
-       "kW": -120785.769877,
+       "kW": -39878.479516,
        "complete": false
       },
       "shaft_work": {
@@ -48,11 +48,11 @@
        "complete": false
       },
       "internal_exchange": {
-       "kW": 56290.939722,
+       "kW": 137198.230293,
        "complete": false
       },
       "overall": {
-       "kW": -31611.917627,
+       "kW": -31611.918046,
        "complete": false
       }
      }
@@ -181,17 +181,22 @@
    "severity": "info",
    "category": "energy",
    "target": "global",
-   "title_zh": "能耗热点：REACTOR、CH4-COMB",
-   "detail_zh": "按外部热/冷/功的 |kW| 简单相加（内部换热不计，热与功不折算品位）共 229554.27 kW，占比最大的块：REACTOR 27%（61550.67 kW）、CH4-COMB 27%（61550.67 kW）。",
+   "title_zh": "能耗热点：COND、COMP2、HE8",
+   "detail_zh": "按外部热/冷/功的 |kW| 简单相加（内部换热不计，热与功不折算品位）共 67739.69 kW，占比最大的块：COND 19%（12574.29 kW）、COMP2 16%（11028.21 kW）、HE8 15%（10344.32 kW）。",
    "evidence": [
     {
-     "path": "probe-summary.json#/blocks/1/energy/0/kW",
-     "value": -61550.673080759996,
+     "path": "probe-summary.json#/blocks/4/energy/0/kW",
+     "value": 11028.2068,
      "unit": "kW"
     },
     {
-     "path": "probe-summary.json#/blocks/20/energy/0/kW",
-     "value": 61550.67349944,
+     "path": "probe-summary.json#/blocks/6/energy/0/kW",
+     "value": -12574.288118016,
+     "unit": "kW"
+    },
+    {
+     "path": "probe-summary.json#/blocks/15/energy/0/kW",
+     "value": -10344.317842116001,
      "unit": "kW"
     }
    ],
@@ -204,9 +209,14 @@
    "severity": "info",
    "category": "energy",
    "target": "global",
-   "title_zh": "内部换热 56290.94 kW 单独列出",
-   "detail_zh": "换热器 HE3、HE4、HE5 的内部换热合计 56290.94 kW，没有计入外购加热/冷却（外部加热 80907.29 kW，外部冷却 -120785.77 kW）。",
+   "title_zh": "内部换热 137198.23 kW 单独列出",
+   "detail_zh": "CH4-COMB、HE3、HE4、HE5、HE5A、HE5B、HE6A、HE6B、REACTOR 的内部换热合计 137198.23 kW（换热器负荷与块间热流股传递各计一次），没有计入外购加热/冷却（外部加热 0 kW，外部冷却 -39878.48 kW）。",
    "evidence": [
+    {
+     "path": "probe-summary.json#/blocks/1/energy/0/kW",
+     "value": -61550.673080759996,
+     "unit": "kW"
+    },
     {
      "path": "probe-summary.json#/blocks/7/energy/0/kW",
      "value": 15676.371555336,
@@ -221,32 +231,101 @@
      "path": "probe-summary.json#/blocks/9/energy/0/kW",
      "value": 35557.565400611995,
      "unit": "kW"
+    },
+    {
+     "path": "probe-summary.json#/blocks/10/energy/0/kW",
+     "value": -6401.397141791999,
+     "unit": "kW"
+    },
+    {
+     "path": "probe-summary.json#/blocks/11/energy/0/kW",
+     "value": 6401.397141791999,
+     "unit": "kW"
+    },
+    {
+     "path": "probe-summary.json#/blocks/12/energy/0/kW",
+     "value": -12955.220138556,
+     "unit": "kW"
+    },
+    {
+     "path": "probe-summary.json#/blocks/13/energy/0/kW",
+     "value": 12955.220138556,
+     "unit": "kW"
+    },
+    {
+     "path": "probe-summary.json#/blocks/20/energy/0/kW",
+     "value": 61550.67349944,
+     "unit": "kW"
     }
    ],
    "action_zh": "LCA 与公用工程核算只用外部项；内部换热量可用来评估热回收程度。",
    "confidence": "verified"
   },
   {
-   "id": "heat-integration.data-missing",
-   "rule": "heat-integration.data-missing",
+   "id": "energy.heat-stream-exchange",
+   "rule": "energy.heat-stream-exchange",
    "severity": "info",
-   "category": "heat-integration",
+   "category": "energy",
    "target": "global",
-   "title_zh": "热集成无法判断：缺少 进出口温度",
-   "detail_zh": "模型同时有外部加热（80907.29 kW）和外部冷却（-120785.77 kW），但 graph.json 里的加热/冷却块缺少进口或出口温度（或进口不止一股），所以不能判断两者能否匹配。",
+   "title_zh": "有 3 条块间热流股，两端负荷已按内部换热计",
+   "detail_zh": "下列热流股连接两个块，两端的负荷是同一股传递，若再计入外部加热和冷却会重复：HE5A→HE5B（流股 Q20，6401.4 kW）；CH4-COMB→REACTOR（流股 Q30，61550.67 kW）；HE6A→HE6B（流股 Q40，12955.22 kW）。内部换热合计 137198.23 kW。",
    "evidence": [
     {
-     "path": "probe-summary.json#/group_totals/heating/kW",
-     "value": 80907.29078,
+     "path": "probe-summary.json#/blocks/10/energy/0/kW",
+     "value": -6401.397141791999,
      "unit": "kW"
     },
     {
-     "path": "probe-summary.json#/group_totals/cooling/kW",
-     "value": -120785.769877,
+     "path": "probe-summary.json#/blocks/11/energy/0/kW",
+     "value": 6401.397141791999,
      "unit": "kW"
+    },
+    {
+     "path": "graph.json#/streams/5/id",
+     "value": "Q20"
+    },
+    {
+     "path": "graph.json#/streams/5/class",
+     "value": "HEAT"
+    },
+    {
+     "path": "probe-summary.json#/blocks/1/energy/0/kW",
+     "value": -61550.673080759996,
+     "unit": "kW"
+    },
+    {
+     "path": "probe-summary.json#/blocks/20/energy/0/kW",
+     "value": 61550.67349944,
+     "unit": "kW"
+    },
+    {
+     "path": "graph.json#/streams/6/id",
+     "value": "Q30"
+    },
+    {
+     "path": "graph.json#/streams/6/class",
+     "value": "HEAT"
+    },
+    {
+     "path": "probe-summary.json#/blocks/12/energy/0/kW",
+     "value": -12955.220138556,
+     "unit": "kW"
+    },
+    {
+     "path": "probe-summary.json#/blocks/13/energy/0/kW",
+     "value": 12955.220138556,
+     "unit": "kW"
+    },
+    {
+     "path": "graph.json#/streams/7/id",
+     "value": "Q40"
+    },
+    {
+     "path": "graph.json#/streams/7/class",
+     "value": "HEAT"
     }
    ],
-   "action_zh": "把体检生成的 graph.json 一起上传（包含物流温度和块连接）。",
+   "action_zh": "外部加热/冷却与净值已扣除这些传递。请确认流程图里的热流股连接是否就是内部供热。若某端还有通往系统边界的热流股，该块净负荷被整段记为内部换热，需核对是否还有外排热量。",
    "confidence": "verified"
   }
  ],

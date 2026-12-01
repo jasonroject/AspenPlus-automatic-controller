@@ -15,7 +15,7 @@ from decimal import ROUND_HALF_UP, Decimal
 import re
 from pathlib import Path
 
-from .probe_compat import SCHEMA as PROBE_SCHEMA, upgrade_summary
+from .probe_compat import SCHEMA as PROBE_SCHEMA, apply_heat_stream_exchange, heat_stream_block_pairs, _block_heat_kW, upgrade_summary
 
 ADVICE_SCHEMA = "aspen-advice/1"
 RULES_ENV = "ASPEN_ADVICE_RULES"
@@ -243,8 +243,11 @@ def _energy_rules(c):
     if exch:
         g = S.get("group_totals") or {}
         f = lambda k: "未知" if (g.get(k) or {}).get("kW") is None else num(g[k]["kW"])
+        exch_kw = (g.get("internal_exchange") or {}).get("kW")
+        if exch_kw is None:
+            exch_kw = sum(e["kW"] for *_, e in exch)
         c.add("energy.internal-exchange", c.rule("energy.internal-exchange"),
-              {"blocks": join_zh(uniq([b["id"] for _, b, _, _ in exch])), "exchange": num(sum(e["kW"] for *_, e in exch)),
+              {"blocks": join_zh(uniq([b["id"] for _, b, _, _ in exch])), "exchange": num(exch_kw),
                "heating": f("heating"), "cooling": f("cooling")}, ("global", None),
               [ev(SUMMARY_FILE, f"/blocks/{i}/energy/{j}/kW", e["kW"]) for i, b, j, e in exch])
     if S["blocks"] and not any(b["energy"] for b in S["blocks"]):
@@ -301,6 +304,45 @@ def _overlap(hot, cold, dT, iso):
     if not ok:
         return None
     return min(abs(hot["kW"]) * fh, cold["kW"] * fc)
+
+
+
+def _heat_stream_exchange_rule(c):
+    """说明：块-块热流股两端的负荷已改记为内部换热，避免外部加热/冷却双计。"""
+    S, G = c.S, c.G
+    if G is None:
+        return
+    by_id = {b["id"]: (i, b) for i, b in enumerate(S["blocks"])}
+    rows, evs = [], []
+    for sid, a, z in heat_stream_block_pairs(G):
+        if a not in by_id or z not in by_id:
+            continue
+        ia, ba = by_id[a]
+        iz, bz = by_id[z]
+        ka, _ma = _block_heat_kW(ba)
+        kz, _mz = _block_heat_kW(bz)
+        if ka is None and kz is None:
+            continue
+        duty = (abs(ka) + abs(kz)) / 2.0 if ka is not None and kz is not None else abs(ka if ka is not None else kz)
+        mismatch = ""
+        if ka is not None and kz is not None and abs(abs(ka) - abs(kz)) > max(0.01, 0.001 * max(abs(ka), abs(kz))):
+            mismatch = f"；两端 |kW| 不完全相等（{num(abs(ka))} 与 {num(abs(kz))}）"
+        rows.append(f"{a}→{z}（流股 {sid}，{num(duty)} kW）{mismatch}")
+        for i, b in ((ia, ba), (iz, bz)):
+            for j, e in enumerate(b.get("energy") or []):
+                if e.get("kind") == "heat":
+                    evs.append(ev(SUMMARY_FILE, f"/blocks/{i}/energy/{j}/kW", e.get("kW")))
+        for k, st in enumerate(G.get("streams") or []):
+            if st.get("id") == sid:
+                evs.append(ev(GRAPH_FILE, f"/streams/{k}/id", sid))
+                evs.append(ev(GRAPH_FILE, f"/streams/{k}/class", st.get("class")))
+                break
+
+    if not rows:
+        return
+    c.add("energy.heat-stream-exchange", c.rule("energy.heat-stream-exchange"),
+          {"count": len(rows), "pairs": "；".join(rows), "exchange": num(((S.get("group_totals") or {}).get("internal_exchange") or {}).get("kW"))},
+          ("global", None), evs[:12])
 
 
 def _heat_integration(c):
@@ -525,10 +567,10 @@ def _skip_missing_inputs(c):
 
 def advise(summary, graph=None, roles=None, rules=None):
     rules = rules or load_rules()
-    S = upgrade_summary(summary)
+    S = apply_heat_stream_exchange(upgrade_summary(summary), graph)
     c = _Ctx(rules, S, graph, roles)
     _skip_missing_inputs(c)
-    for fn in (_status_rules, _block_rules, _unit_rules, _energy_rules, _heat_integration, _mass_balance, _completeness, _lca):
+    for fn in (_status_rules, _block_rules, _unit_rules, _energy_rules, _heat_stream_exchange_rule, _heat_integration, _mass_balance, _completeness, _lca):
         fn(c)
     order = {k: n for n, k in enumerate(CAT_ORDER)}
     ranked = sorted(enumerate(c.items), key=lambda p: (SEV_RANK[p[1]["severity"]], order[p[1]["category"]], p[0]))

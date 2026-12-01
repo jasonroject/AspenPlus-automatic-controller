@@ -1,3 +1,4 @@
+import {readAdviceBundle, writeAdviceBundle} from './advice-bundle-session.mjs';
 // 上传体检文件 -> 浏览器内分析 + 建议。引擎、规则表、zip 读取都是首次选择文件时才懒加载。
 const $ = s => document.querySelector(s);
 const MAX_FILE = 40 * 1024 * 1024;
@@ -85,7 +86,19 @@ function bindAdviceView(root, view, docs) {
   });
 }
 
-export async function analyze(docsOrFiles, {isFiles = true} = {}) {
+function workspaceHref() {
+  const q = new URLSearchParams(location.search);
+  if (q.get('lang') === 'en') return 'index.en.html';
+  const ref = document.referrer || '';
+  return ref.includes('index.en.html') ? 'index.en.html' : 'workspace.zh.html';
+}
+
+function bindWorkspaceReturn() {
+  const link = document.getElementById('advice-workspace-link');
+  if (link) link.href = workspaceHref();
+}
+
+export async function analyze(docsOrFiles, {isFiles = true, persist = true, source = 'advice-upload', statusText = null} = {}) {
   show('');
   $('#advice-status').textContent = '分析中…';
   try {
@@ -104,7 +117,8 @@ export async function analyze(docsOrFiles, {isFiles = true} = {}) {
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     };
-    $('#advice-status').textContent = `完成：${advice.counts.total} 条（严重 ${advice.counts.critical}，警告 ${advice.counts.warn}）。文件只在本机浏览器里处理，没有上传。`;
+    if (persist) writeAdviceBundle(docs, {source});
+    $('#advice-status').textContent = statusText || `完成：${advice.counts.total} 条（严重 ${advice.counts.critical}，警告 ${advice.counts.warn}）。文件只在本机浏览器里处理，没有上传。`;
     setDropCollapsed(true);
   } catch (e) {
     $('#advice-out').innerHTML = '';
@@ -118,7 +132,7 @@ export async function analyze(docsOrFiles, {isFiles = true} = {}) {
 async function loadExample() {
   const names = ['probe-summary.json', 'graph.json', 'roles.json'];
   const docs = await Promise.all(names.map(async n => ({name: n, data: await (await fetch('data/aspen-probe-example/' + n)).json()})));
-  await analyze(docs, {isFiles: false});
+  await analyze(docs, {isFiles: false, source: 'example'});
 }
 
 const input = $('#advice-files'), drop = $('#advice-drop');
@@ -128,4 +142,16 @@ input.addEventListener('change', () => input.files.length && analyze([...input.f
 drop.addEventListener('drop', e => e.dataTransfer.files.length && analyze([...e.dataTransfer.files]));
 $('#advice-example').addEventListener('click', () => loadExample().catch(e => show('示例加载失败：' + e.message)));
 $('#advice-reopen').addEventListener('click', () => setDropCollapsed(false));
-if (new URLSearchParams(location.search).has('example')) loadExample().catch(e => show('示例加载失败：' + e.message));
+bindWorkspaceReturn();
+const params = new URLSearchParams(location.search);
+if (params.has('example')) loadExample().catch(e => show('示例加载失败：' + e.message));
+else {
+  const bundle = readAdviceBundle();
+  if (bundle) {
+    const fromWorkspace = params.get('from') === 'workspace' || bundle.source === 'workspace';
+    const statusText = fromWorkspace
+      ? '已从研究工作台载入结果包。文件只在本机浏览器里处理，没有上传。'
+      : '已载入上次分析的结果包。文件只在本机浏览器里处理，没有上传。';
+    analyze(bundle.docs, {isFiles: false, persist: false, statusText}).catch(e => show(e && e.message ? e.message : String(e)));
+  }
+}
