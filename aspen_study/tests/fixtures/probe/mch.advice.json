@@ -47,6 +47,13 @@
  ],
  "skipped": [
   {
+   "rule": "energy.heat-stream-exchange",
+   "missing_inputs": [
+    "graph"
+   ],
+   "reason_zh": "没有提供 graph.json，该规则未评估。"
+  },
+  {
    "rule": "heat-integration.overlap",
    "missing_inputs": [
     "graph"

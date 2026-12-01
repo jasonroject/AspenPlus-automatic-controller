@@ -433,7 +433,7 @@
    "category": "energy",
    "target": "global",
    "title_zh": "内部换热 40.5 kW 单独列出",
-   "detail_zh": "换热器 HEATCHAG 的内部换热合计 40.5 kW，没有计入外购加热/冷却（外部加热 17.1 kW，外部冷却 -8.74 kW）。",
+   "detail_zh": "HEATCHAG 的内部换热合计 40.5 kW（换热器负荷与块间热流股传递各计一次），没有计入外购加热/冷却（外部加热 17.1 kW，外部冷却 -8.74 kW）。",
    "evidence": [
     {
      "path": "probe-summary.json#/blocks/2/energy/0/kW",

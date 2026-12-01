@@ -54,11 +54,50 @@ const ev = (file, pointer, value, unit = null) => {
 };
 
 // ---------------------------------------------------------------- 1.0 -> 1.1 升级（对应 probe_compat.py）
-export function groupTotals(rows, totalsComplete = true) {
+export function heatStreamBlockPairs(graph) {
+  if (!graph) return [];
+  const out = [];
+  for (const s of graph.streams || []) {
+    if (String(s.class || 'MATERIAL').toUpperCase() !== 'HEAT') continue;
+    const a = s.from, z = s.to;
+    if (a && z && a !== 'BOUNDARY' && z !== 'BOUNDARY' && a !== z) out.push([s.id, a, z]);
+  }
+  return out;
+}
+function blockHeatKw(block) {
+  let missing = false, vals = [];
+  for (const e of (block && block.energy) || []) {
+    if (e.kind !== 'heat') continue;
+    if (e.kW === null || e.kW === undefined) missing = true;
+    else vals.push(e.kW);
+  }
+  if (!vals.length && !missing) return [null, false];
+  if (missing && !vals.length) return [null, true];
+  return [vals.length ? vals.reduce((a, b) => a + b, 0) : null, missing];
+}
+export function groupTotals(rows, totalsComplete = true, graph = null) {
   const t = {heating: 0, cooling: 0, shaft_work: 0, internal_exchange: 0};
   const broken = new Set();
+  const paired = new Set();
+  if (graph) {
+    const byId = Object.fromEntries(rows.map(r => [r.id, r]));
+    for (const [, a, z] of heatStreamBlockPairs(graph)) {
+      const ba = byId[a], bz = byId[z];
+      if (!ba || !bz) continue;
+      const [ka, ma] = blockHeatKw(ba), [kz, mz] = blockHeatKw(bz);
+      if (ka === null && kz === null && !ma && !mz) continue;
+      paired.add(a); paired.add(z);
+      if (ma || mz) broken.add('internal_exchange');
+      if (ka === null && kz === null) continue;
+      t.internal_exchange += (ka !== null && kz !== null) ? (Math.abs(ka) + Math.abs(kz)) / 2 : Math.abs(ka ?? kz);
+    }
+  }
   for (const r of rows) for (const e of r.energy) {
-    const key = e.role_hint === 'exchanged' ? 'internal_exchange' : e.kind === 'work' ? 'shaft_work' : (e.value >= 0 ? 'heating' : 'cooling');
+    let key;
+    if (e.kind === 'work') key = 'shaft_work';
+    else if (paired.has(r.id)) continue;
+    else if (e.role_hint === 'exchanged') key = 'internal_exchange';
+    else key = e.value >= 0 ? 'heating' : 'cooling';
     if (e.kW === null || e.kW === undefined) broken.add(key); else t[key] += e.kW;
   }
   const r6 = v => Math.round(v * 1e6) / 1e6;
@@ -67,6 +106,22 @@ export function groupTotals(rows, totalsComplete = true) {
   const ext = ['heating', 'cooling', 'shaft_work'], bad = ext.some(k => broken.has(k));
   out.overall = {kW: bad ? null : r6(ext.reduce((a, k) => a + t[k], 0)), complete: Boolean(totalsComplete) && !bad};
   return out;
+}
+export function applyHeatStreamExchange(summary, graph) {
+  const s = JSON.parse(JSON.stringify(summary));
+  if (!graph) return s;
+  const pairs = heatStreamBlockPairs(graph);
+  if (!pairs.length) return s;
+  const byId = Object.fromEntries((s.blocks || []).map(b => [b.id, b]));
+  for (const [, a, z] of pairs) {
+    for (const bid of [a, z]) {
+      const b = byId[bid];
+      if (!b) continue;
+      for (const e of b.energy || []) if (e.kind === 'heat' && e.role_hint !== 'exchanged') e.role_hint = 'exchanged';
+    }
+  }
+  s.group_totals = groupTotals(s.blocks || [], s.totals_complete, graph);
+  return s;
 }
 function splitMessages(messages) {
   const lines = (messages || []).filter(m => String(m).trim() && !SKIP_LINES.includes(String(m).trim()));
@@ -172,7 +227,7 @@ export function classifyBundle(docs, rules) {
   }
   if (!summary) throw new AdviceInputError('缺少 probe-summary.json（schema 为 aspen-probe/1 或 1.1）。只有 graph.json / roles.json 不能分析；请运行 python -m aspen_study probe 模型.bkp 后上传输出目录里的文件。');
   let S;
-  try { S = upgradeSummary(summary.data, rules); } catch (e) { if (e instanceof AdviceInputError) throw e; throw new AdviceInputError(`“${summary.name}”结构不完整，无法读取。`, [String(e)]); }
+  try { S = applyHeatStreamExchange(upgradeSummary(summary.data, rules), graph?.data ?? null); } catch (e) { if (e instanceof AdviceInputError) throw e; throw new AdviceInputError(`“${summary.name}”结构不完整，无法读取。`, [String(e)]); }
   const problems = checkSummary(S);
   if (problems.length) throw new AdviceInputError(`“${summary.name}”不符合 ${PROBE_SCHEMA}：${problems.slice(0, 3).join('；')}${problems.length > 3 ? `（共 ${problems.length} 处）` : ''}。`, problems);
   if (graph && !(Array.isArray(graph.data.blocks) && Array.isArray(graph.data.streams))) throw new AdviceInputError(`“${graph.name}”缺少 blocks / streams，不是完整的 graph.json。`);
@@ -294,12 +349,42 @@ function energyRules(c) {
   if (exch.length) {
     const g = S.group_totals || {};
     const f = k => (((g[k] || {}).kW ?? null) === null ? '未知' : num(g[k].kW));
-    c.add('energy.internal-exchange', c.rule('energy.internal-exchange'), {blocks: joinZh(uniq(exch.map(([, b]) => b.id))), exchange: num(exch.reduce((a, [, , , e]) => a + e.kW, 0)), heating: f('heating'), cooling: f('cooling')},
+    let exchKw = (g.internal_exchange || {}).kW;
+    if (exchKw === null || exchKw === undefined) exchKw = exch.reduce((a, [, , , e]) => a + e.kW, 0);
+    c.add('energy.internal-exchange', c.rule('energy.internal-exchange'), {blocks: joinZh(uniq(exch.map(([, b]) => b.id))), exchange: num(exchKw), heating: f('heating'), cooling: f('cooling')},
       ['global', null], exch.map(([i, , j, e]) => ev(SUMMARY_FILE, `/blocks/${i}/energy/${j}/kW`, e.kW)));
   }
   if (S.blocks.length && !S.blocks.some(b => b.energy.length)) c.add('energy.none', c.rule('energy.none'), {}, ['global', null], S.blocks.slice(0, 5).map((_, i) => ev(SUMMARY_FILE, `/blocks/${i}/energy`, [])));
   const expected = new Set(c.rules.energy_expected_types.map(t => t.toLowerCase()));
   S.blocks.forEach((b, i) => { if (!b.energy.length && expected.has(b.type.toLowerCase())) c.add('energy.block-missing', c.rule('energy.block-missing'), {block: b.id, type: b.type}, ['block', b.id], [ev(SUMMARY_FILE, `/blocks/${i}/energy`, [])]); });
+}
+
+
+function heatStreamExchangeRule(c) {
+  const {S, G} = c;
+  if (G === null) return;
+  const byId = Object.fromEntries(S.blocks.map((b, i) => [b.id, [i, b]]));
+  const rows = [], evs = [];
+  for (const [sid, a, z] of heatStreamBlockPairs(G)) {
+    if (!byId[a] || !byId[z]) continue;
+    const [ia, ba] = byId[a], [iz, bz] = byId[z];
+    const [ka] = blockHeatKw(ba), [kz] = blockHeatKw(bz);
+    if (ka === null && kz === null) continue;
+    const duty = (ka !== null && kz !== null) ? (Math.abs(ka) + Math.abs(kz)) / 2 : Math.abs(ka ?? kz);
+    let mismatch = '';
+    if (ka !== null && kz !== null && Math.abs(Math.abs(ka) - Math.abs(kz)) > Math.max(0.01, 0.001 * Math.max(Math.abs(ka), Math.abs(kz))))
+      mismatch = `；两端 |kW| 不完全相等（${num(Math.abs(ka))} 与 ${num(Math.abs(kz))}）`;
+    rows.push(`${a}→${z}（流股 ${sid}，${num(duty)} kW）${mismatch}`);
+    for (const [i, b] of [[ia, ba], [iz, bz]]) {
+      (b.energy || []).forEach((e, j) => { if (e.kind === 'heat') evs.push(ev(SUMMARY_FILE, `/blocks/${i}/energy/${j}/kW`, e.kW ?? null)); });
+    }
+    (G.streams || []).forEach((st, k) => { if (st.id === sid) { evs.push(ev(GRAPH_FILE, `/streams/${k}/id`, sid)); evs.push(ev(GRAPH_FILE, `/streams/${k}/class`, st.class ?? null)); } });
+
+  }
+  if (!rows.length) return;
+  c.add('energy.heat-stream-exchange', c.rule('energy.heat-stream-exchange'),
+    {count: rows.length, pairs: rows.join('；'), exchange: num(((S.group_totals || {}).internal_exchange || {}).kW)},
+    ['global', null], evs.slice(0, 12));
 }
 
 function streamT(G, sid) {
@@ -470,10 +555,10 @@ function skipMissingInputs(c) {
   }
 }
 export function advise(summary, graph = null, roles = null, rules) {
-  const S = upgradeSummary(summary, rules);
+  const S = applyHeatStreamExchange(upgradeSummary(summary, rules), graph);
   const c = new Ctx(rules, S, graph, roles);
   skipMissingInputs(c);
-  for (const fn of [statusRules, blockRules, unitRules, energyRules, heatIntegration, massBalance, completeness, lca]) fn(c);
+  for (const fn of [statusRules, blockRules, unitRules, energyRules, heatStreamExchangeRule, heatIntegration, massBalance, completeness, lca]) fn(c);
   const ranked = c.items.map((it, n) => [n, it]).sort((a, b) => (SEV_RANK[a[1].severity] - SEV_RANK[b[1].severity]) || (CAT_ORDER.indexOf(a[1].category) - CAT_ORDER.indexOf(b[1].category)) || (a[0] - b[0]));
   const items = ranked.map(p => p[1]);
   const counts = {}; for (const k of Object.keys(SEV_RANK)) counts[k] = items.filter(it => it.severity === k).length;
