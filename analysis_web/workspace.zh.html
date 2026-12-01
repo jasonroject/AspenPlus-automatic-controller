@@ -13,8 +13,10 @@
     <link rel="preload" href="vendor/fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="monochrome.css?v=8" />
   <link rel="stylesheet" href="workspace-refresh.css">
-  <link rel="stylesheet" href="workspace-ink.css?v=1"></head>
-  <body data-theme="monochrome" class="workspace-vivid">
+  <link rel="stylesheet" href="workspace-ink.css?v=1">
+  <link rel="stylesheet" href="aspen-advice.css?v=5">
+  <link rel="stylesheet" href="workspace-generic.css?v=1"></head>
+  <body data-theme="monochrome" class="workspace-vivid workspace-mode-empty">
     <aside class="sidebar">
       <a class="brand" href="workspace.zh.html" aria-label="分析工作台首页"
         ><span class="brand-mark">H</span><span>HTL Studio<small>水热液化研究</small></span></a
@@ -82,6 +84,7 @@
       </section>
       <main id="main">
         <div id="load-error" role="alert" hidden></div>
+        <div id="generic-workspace" class="generic-workspace advice-host" hidden></div>
         <section class="page-heading">
           <div>
             <h1 id="page-title">从工况到过程表现</h1>
@@ -631,5 +634,6 @@
     <script src="plant-view.js?v=7"></script>
     <script src="app.js?v=5.3"></script>
   <script type="module" src="workspace-links.mjs"></script>
-  <script type="module" src="workspace-advice.mjs"></script></body>
+  <script type="module" src="workspace-advice.mjs"></script>
+  <script type="module" src="workspace-generic.mjs"></script></body>
 </html>

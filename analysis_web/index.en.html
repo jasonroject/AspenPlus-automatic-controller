@@ -13,8 +13,10 @@
     <link rel="stylesheet" href="studio.css?v=6" />
     <link rel="stylesheet" href="monochrome.css?v=8" />
   <link rel="stylesheet" href="workspace-refresh.css">
-  <link rel="stylesheet" href="workspace-ink.css?v=1"></head>
-  <body data-theme="monochrome" class="workspace-vivid">
+  <link rel="stylesheet" href="workspace-ink.css?v=1">
+  <link rel="stylesheet" href="aspen-advice.css?v=5">
+  <link rel="stylesheet" href="workspace-generic.css?v=1"></head>
+  <body data-theme="monochrome" class="workspace-vivid workspace-mode-empty">
     <aside class="sidebar">
       <a class="brand" href="index.en.html" aria-label="Research workspace home"
         ><span class="brand-mark">H</span><span>HTL Studio<small>Hydrothermal Liquefaction</small></span></a
@@ -83,6 +85,7 @@
       </section>
       <main id="main">
         <div id="load-error" role="alert" hidden></div>
+        <div id="generic-workspace" class="generic-workspace advice-host" hidden></div>
         <section class="page-heading">
           <div>
             <h1 id="page-title">From operating conditions to process performance</h1>
@@ -630,5 +633,6 @@
     <script src="plant-view.js?v=8"></script>
     <script src="app.en.js?v=8"></script>
   <script type="module" src="workspace-links.mjs"></script>
-  <script type="module" src="workspace-advice.mjs"></script></body>
+  <script type="module" src="workspace-advice.mjs"></script>
+  <script type="module" src="workspace-generic.mjs"></script></body>
 </html>

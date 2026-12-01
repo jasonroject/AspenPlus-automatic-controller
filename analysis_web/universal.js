@@ -1,12 +1,13 @@
 import {TABLES,blankProject,suggest,parseCSV,adaptAspen,assess,rank,clean} from './universal-core.mjs';
 import {readiness,eligibleCases,resultGuidance} from './workspace-state.mjs';
-import {t,mountLanguage,translatePage} from './i18n.mjs';
+import {t,mountLanguage,translatePage,getLanguage} from './i18n.mjs';
 import {renderResultVisuals,clearResultVisuals} from './result-visuals.mjs';
 import {readSession,writeSession,referenceLink,validateWorkspaceShape} from './workspace-session.mjs';
 import {scanPreferences} from './uncertainty-diagnostics.mjs';
 import {preferenceControlsHTML,renderPreferenceScan} from './uncertainty-views.mjs';
 import {readSpreadsheet} from './spreadsheet-import.mjs';
 import {applyProjectEdit} from './workspace-provenance.mjs';
+import {writeMode} from './workspace-v1.mjs';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let sheetJsPromise=null;
 function loadSheetJS(){
@@ -218,6 +219,12 @@ function renderHandoff(){
   const link=referenceLink(project,referenceProject);
   $('#open-prediction').href=link.href;
   $('#open-prediction').textContent=link.matches?t('Continue to HTL prediction →','继续到 HTL 预测 →'):t('Explore the HTL reference lab →','浏览 HTL 参考模型 →');
+  const workspace=$('#open-workspace');
+  if(workspace){
+    workspace.href=(getLanguage()==='zh'?'workspace.zh.html':'index.en.html')+'?from=import';
+    workspace.textContent=t('Open in process workspace →','在过程工作台中打开 →');
+    workspace.onclick=()=>writeMode('generic',{projectName:project?.meta?.name||null});
+  }
   $('#handoff-description').textContent=link.matches?t('This is the supplied native HTL export. Open the same nominal 325 °C / 8.5 m HR condition in the frozen prediction lab.','这是提供的原生 HTL 导出。在冻结预测模块中打开同一名义工况：325 °C / 8.5 m、HR。'):t('Imported-data comparisons use the declared fuzzy supports above. The separate HTL lab explores the older reference model, not the 17-case pilot.','导入数据的比较采用上方声明的模糊支持区间。独立的 HTL 分析模块用于探索旧参考模型，不是 17 工况试运行模型。');
   $('#handoff-scope').textContent=t('The lab uses an older frozen reference model, separate from both the 17-case pilot and your imported project. Your applied inputs and results will be restored when you return to this tab.','预测模块使用旧的冻结参考模型，与 17 工况试运行模型和本次导入项目相互独立。返回本标签页时，将恢复已应用输入和计算结果。');
   if(link.matches){
