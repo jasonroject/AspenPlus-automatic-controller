@@ -39,53 +39,76 @@ body:not(.workspace-mode-htl) .sidebar a[href^="pipeline.html"] {
 body.workspace-mode-htl #generic-workspace:not(.generic-workspace-banner) { display: none; }
 #generic-workspace[hidden] { display: none !important; }
 
-.generic-workspace { color: var(--ink, #121212); }
+.generic-workspace { color: var(--ink, #202020); }
 .generic-hero { margin: 8px 0 28px; max-width: 70rem; }
 .generic-hero h1, .generic-panel h2, .generic-panel h3, .generic-case-balance h3 {
-  color: var(--ink, #121212);
+  color: var(--ink, #202020);
   letter-spacing: -0.03em;
   margin: 0 0 10px;
 }
-.generic-hero .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; margin: 0 0 8px; color: var(--ink-soft, #2C2C2C); }
-.generic-hero .lead, .generic-panel p, .generic-note { color: var(--ink-soft, #2C2C2C); max-width: 70ch; }
-.generic-actions { display: flex; flex-wrap: wrap; gap: 8px 10px; margin: 16px 0 8px; }
+.generic-hero .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; margin: 0 0 8px; color: var(--muted, #5C5C5C); }
+.generic-hero .lead, .generic-panel p, .generic-note { color: var(--muted, #5C5C5C); max-width: 70ch; }
+.generic-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin: 18px 0 10px; }
 .generic-actions .button, .generic-actions a.button {
   display: inline-flex; align-items: center; text-decoration: none; cursor: pointer;
 }
+.generic-action-links {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px;
+  width: 100%; margin-top: 4px;
+}
+.generic-action-links a,
+.generic-action-links button.text-link,
+button.text-link {
+  appearance: none; background: none; border: 0; padding: 0;
+  color: var(--ink, #202020); font: inherit; font-weight: 550; cursor: pointer;
+  border-bottom: 1px solid currentColor; padding-bottom: 2px; text-decoration: none;
+}
+.generic-action-links a:hover,
+.generic-action-links button.text-link:hover,
+button.text-link:hover { color: #414141; }
 .generic-panel {
   background: #fff;
-  border: 2px solid #121212;
+  border: 1px solid #E7E7E5;
   padding: 20px 22px;
   margin: 0 0 20px;
+  border-radius: 12px;
 }
-.generic-lca-withheld { border-left: 8px solid #121212; }
+.generic-lca-withheld { border-left: 6px solid #202020; }
 .generic-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.generic-table th, .generic-table td { border-bottom: 1px solid #B9B3A4; padding: 6px 8px; text-align: left; }
+.generic-table th, .generic-table td { border-bottom: 1px solid #E7E7E5; padding: 6px 8px; text-align: left; }
 .generic-table .num { text-align: right; font-variant-numeric: tabular-nums; }
 .generic-error { color: #C1121F; font-weight: 650; }
 .example-banner {
-  background: #121212;
+  background: #191919;
   color: #fff;
-  padding: 14px 18px;
+  padding: 16px 20px;
   margin: 0 0 16px;
+  border-radius: 12px;
 }
-.example-banner p, .example-banner .generic-note { color: #fff; }
+.example-banner p, .example-banner .generic-note { color: #fff; margin: 8px 0 0; }
+.example-banner .generic-actions { margin: 12px 0 0; }
 .example-badge {
   display: inline-block;
   background: #fff;
-  color: #121212;
+  color: #202020;
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   padding: 2px 8px;
   margin-right: 10px;
+  border-radius: 999px;
 }
-.example-banner .button.secondary { background: #fff; color: #121212; }
-.example-banner .button.primary { background: #fff; color: #121212; border-color: #fff; }
-body.workspace-mode-empty .workspace-advice,
-body.workspace-mode-generic .workspace-advice {
-  /* keep attach/open visible in the toolbar even when other HTL actions hide */
+.example-banner .button.secondary { background: #EFEFED; color: #202020; border-color: transparent; }
+.example-banner .button.primary { background: #fff; color: #202020; border-color: #fff; }
+
+/* Empty: toolbar must not duplicate body Load / Open advice */
+body.workspace-mode-empty .workspace-advice {
+  display: none !important;
+}
+/* Loaded generic / HTL: keep toolbar advice controls */
+body.workspace-mode-generic .workspace-advice,
+body.workspace-mode-htl .workspace-advice {
   display: flex !important;
 }
 body.workspace-mode-empty .case-toolbar,

@@ -12,7 +12,7 @@ import {
 const zh = document.documentElement.lang.toLowerCase().startsWith('zh');
 const workspacePage = zh ? 'workspace.zh.html' : 'index.en.html';
 const T = zh ? {
-  family: 'HTL Studio',
+  family: 'Process Studio',
   genericBrand: '过程工作台',
   emptyLead: '先导入过程表或载入探针结果包，即可查看能量合计、流程图或物料/能量平衡。木质素水热液化归档是可加载的示例项目，不是唯一的工作台。',
   importJson: '导入项目 JSON',
@@ -39,7 +39,7 @@ const T = zh ? {
   invent: '本站不会编造影响因子、产品流股或功能单位。',
   filesStay: '文件只在本机浏览器里处理，网站不会启动 Aspen。',
 } : {
-  family: 'HTL Studio',
+  family: 'Process Studio',
   genericBrand: 'Process workspace',
   emptyLead: 'Import process tables and/or attach a probe bundle to see energy totals, a flowsheet, or mass/energy balances. The lignin HTL archive is a loadable example, not the only workspace.',
   importJson: 'Import project JSON',
@@ -106,24 +106,48 @@ function applyShell(mode, heading) {
   document.title = mode === 'htl-example'
     ? (zh ? '木质素水热液化 · 示例' : 'Lignin HTL · example')
     : `${title} · ${T.product}`;
-  const brandSmall = document.querySelector('.brand small');
-  if (brandSmall) brandSmall.textContent = mode === 'htl-example' ? (zh ? '水热液化研究示例' : 'HTL research example') : T.genericBrand;
-  const label = document.querySelector('.sidebar-label');
-  if (label) label.textContent = zh ? '研究工作台' : 'Research Workspace';
+  const brandText = document.querySelector('.brand > span:not(.brand-mark)');
+  if (brandText) {
+    const small = brandText.querySelector('small');
+    const label = mode === 'htl-example'
+      ? (zh ? '水热液化研究示例' : 'HTL research example')
+      : T.genericBrand;
+    brandText.childNodes[0].textContent = 'Process Studio';
+    if (small) small.textContent = label;
+  }
+  const sideLabel = document.querySelector('.sidebar-label');
+  if (sideLabel) sideLabel.textContent = zh ? '研究工作台' : 'Research Workspace';
+  window.dispatchEvent(new CustomEvent('workspace-mode-change', {detail: {mode}}));
 }
 
 function actionsHTML(mode, src) {
-  const probeReady = src.hasBundle;
-  return `<div class="generic-actions">
-<input id="generic-project-file" type="file" accept=".json,application/json" hidden>
-<input id="generic-probe-files" type="file" multiple accept=".json,.zip,application/json,application/zip" hidden>
+  const files = `<input id="generic-project-file" type="file" accept=".json,application/json" hidden>
+<input id="generic-probe-files" type="file" multiple accept=".json,.zip,application/json,application/zip" hidden>`;
+  if (mode === 'htl-example') {
+    return `${files}<div class="generic-actions">
+<button type="button" class="button secondary" id="generic-leave-htl">${esc(T.leaveHtl)}</button>
+</div>`;
+  }
+  // Loaded generic: toolbar owns Attach / Open advice — body only keeps text links.
+  if (mode === 'generic' && (src.hasProject || src.hasBundle)) {
+    return `${files}<div class="generic-actions">
+<div class="generic-action-links">
+<a href="universal.html?from=workspace">${esc(T.mapTables)}</a>
+<button type="button" class="text-link" id="generic-load-probe">${esc(T.loadProbe)}</button>
+<button type="button" class="text-link" id="generic-load-htl">${esc(T.loadHtl)}</button>
+</div>
+</div>
+<p class="generic-note">${esc(T.filesStay)}</p>`;
+  }
+  // Empty: one primary, one secondary, examples as text links. No disabled Open advice.
+  return `${files}<div class="generic-actions">
+<button type="button" class="button primary" id="generic-attach">${esc(T.attach)}</button>
 <button type="button" class="button secondary" id="generic-import-json" title="${esc(T.importHint)}">${esc(T.importJson)}</button>
-<a class="button secondary" href="universal.html?from=workspace">${esc(T.mapTables)}</a>
-<button type="button" class="button secondary" id="generic-attach">${esc(T.attach)}</button>
-<button type="button" class="button primary" id="generic-open-advice" ${probeReady ? '' : 'disabled'}>${esc(T.openAdvice)}</button>
-${mode === 'htl-example' ? '' : `<button type="button" class="button secondary" id="generic-load-probe">${esc(T.loadProbe)}</button>
-<button type="button" class="button secondary" id="generic-load-htl">${esc(T.loadHtl)}</button>`}
-${mode === 'htl-example' ? `<button type="button" class="button secondary" id="generic-leave-htl">${esc(T.leaveHtl)}</button>` : ''}
+<div class="generic-action-links">
+<a href="universal.html?from=workspace">${esc(T.mapTables)}</a>
+<button type="button" class="text-link" id="generic-load-probe">${esc(T.loadProbe)}</button>
+<button type="button" class="text-link" id="generic-load-htl">${esc(T.loadHtl)}</button>
+</div>
 </div>
 <p class="generic-note">${esc(T.filesStay)}</p>`;
 }
