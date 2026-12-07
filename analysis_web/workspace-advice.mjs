@@ -93,6 +93,10 @@ function mount() {
     location.href = adviceHref();
   };
   const refresh = () => {
+    if (document.body.classList.contains('workspace-mode-htl')) {
+      setStatus(status, zh ? '已加载木质素 HTL 示例。' : 'Lignin HTL example loaded.');
+      return;
+    }
     const bundle = readAdviceBundle();
     setStatus(status, bundle ? T.loaded(partsOf(bundle.docs)) : T.empty);
   };
@@ -124,3 +128,22 @@ function mount() {
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount);
 else mount();
+window.addEventListener('workspace-mode-change', () => {
+  const status = document.querySelector('#workspace-advice-status');
+  if (!status) return;
+  if (document.body.classList.contains('workspace-mode-htl')) {
+    status.textContent = zh ? '已加载木质素 HTL 示例。' : 'Lignin HTL example loaded.';
+    delete status.dataset.state;
+  } else {
+    const bundle = readAdviceBundle();
+    status.textContent = bundle ? T.loaded(partsOf(bundle.docs)) : T.empty;
+    delete status.dataset.state;
+  }
+});
+window.addEventListener('workspace-bundle-change', () => {
+  const status = document.querySelector('#workspace-advice-status');
+  if (!status || document.body.classList.contains('workspace-mode-htl')) return;
+  const bundle = readAdviceBundle();
+  status.textContent = bundle ? T.loaded(partsOf(bundle.docs)) : T.empty;
+  delete status.dataset.state;
+});

@@ -1,26 +1,55 @@
-/* ink-vivid tokens for the research workspace only (美术家 contract, same as the advice page). */
+/* Process Studio workbench — align to showcase black/white (美术家 SPEC). */
 body.workspace-vivid {
-  --ink: #121212;
-  --ink-soft: #2C2C2C;
-  --muted: #3D3D3D;
-  --canvas: #E8E4D9;
+  --ink: #202020;
+  --ink-soft: #5C5C5C;
+  --muted: #5C5C5C;
+  --canvas: #FFFFFF;
   --paper: #FFFFFF;
-  --line: #121212;
-  --line-soft: #B9B3A4;
+  --wash: #F6F6F4;
+  --line: #E7E7E5;
+  --line-soft: #E7E7E5;
   --energy-heating: #C44A00;
   --energy-cooling: #0A5F9E;
   --energy-shaft: #5A2D96;
   --energy-exchange: #0A7048;
-  --energy-overall: #121212;
-  background: var(--canvas) !important;
+  --energy-overall: #202020;
+  --heat: #C44A00;
+  --cool: #0A5F9E;
+  --work: #5A2D96;
+  --exchange: #0A7048;
+  --sev-critical: #C1121F;
+  --sev-warn: #9A3B00;
+  --sev-suggest: #0F6B4C;
+  --sev-info: #0C5A8A;
+  --pfd-stroke: #202020;
+  --pfd-fill: #FFFFFF;
+  --pfd-warn: var(--sev-warn);
+  --pfd-error: var(--sev-critical);
+  --pfd-halo: #202020;
+  --navy: #202020;
+  --teal: #202020;
+  --blue: #5C5C5C;
+  --gold: #5C5C5C;
+  background: #FFFFFF !important;
   color: var(--ink);
 }
-body.workspace-vivid .workspace {
-  background: var(--canvas) !important;
+body.workspace-vivid .workspace,
+body.workspace-vivid .advice-host,
+body.workspace-vivid #generic-workspace.advice-host {
+  --canvas: #FFFFFF;
+  --paper: #FFFFFF;
+  --ink: #202020;
+  --ink-soft: #5C5C5C;
+  --muted: #5C5C5C;
+  --line: #E7E7E5;
+  --line-soft: #E7E7E5;
+  --pfd-halo: #202020;
+  background: #FFFFFF !important;
+  color: var(--ink);
 }
 body.workspace-vivid .sidebar {
-  background: var(--ink) !important;
-  border-color: var(--ink) !important;
+  background: #202020 !important;
+  border-color: #202020 !important;
   color: #fff !important;
 }
 body.workspace-vivid .sidebar .brand,
@@ -34,15 +63,16 @@ body.workspace-vivid .sidebar .nav-item {
 body.workspace-vivid .sidebar .brand-mark {
   background: #fff url('assets/brand/logo-01-icon.webp') center/contain no-repeat !important;
   border: 0 !important;
+  color: transparent !important;
 }
 body.workspace-vivid .sidebar .nav-item:hover {
-  background: var(--ink-soft) !important;
+  background: #2C2C2C !important;
   color: #fff !important;
 }
 body.workspace-vivid .sidebar .nav-item.active,
 body.workspace-vivid .sidebar .nav-item.active:hover {
   background: #fff !important;
-  color: var(--ink) !important;
+  color: #202020 !important;
   border-color: transparent !important;
   box-shadow: none !important;
 }
@@ -55,32 +85,57 @@ body.workspace-vivid .sidebar .studio-sidebar-note {
 }
 body.workspace-vivid .sidebar .studio-live-dot { background: #fff !important; }
 body.workspace-vivid .workspace-site-links { border-bottom-color: #ffffff33; }
-body.workspace-vivid .workspace-site-links .nav-item:hover { background: var(--ink-soft) !important; }
+body.workspace-vivid .workspace-site-links .nav-item:hover { background: #2C2C2C !important; }
 
 body.workspace-vivid :is(.case-toolbar, .panel, .metric, .overview-kpi, .plant-stage, .plant-panel) {
-  background: var(--paper) !important;
+  background: #FFFFFF !important;
   border-color: var(--line) !important;
   box-shadow: none !important;
-  border-radius: 0 !important;
 }
 body.workspace-vivid .case-toolbar {
-  border-bottom: 2px solid var(--ink);
+  border-bottom: 1px solid var(--line) !important;
   align-items: center;
+  background: #FFFFFF !important;
+  backdrop-filter: none !important;
 }
-body.workspace-vivid :is(.overview-heading h1, .page-heading h1, .plant-stage-header h2) {
+body.workspace-vivid :is(.overview-heading h1, .page-heading h1, .plant-stage-header h2, .generic-hero h1, .generic-panel h2, .generic-panel h3) {
   color: var(--ink) !important;
+  letter-spacing: 0 !important; /* CJK glyphs stack/overlap with negative tracking */
+}
+html[lang="en"] body.workspace-vivid :is(.overview-heading h1, .page-heading h1, .plant-stage-header h2, .generic-hero h1) {
   letter-spacing: -0.03em !important;
 }
-body.workspace-vivid :is(.page-heading p, .plant-stage-header p, .metric-label, th, td, #current-context) {
-  color: var(--ink-soft) !important;
+
+/* Chinese titles: zero tracking, and a real CJK face. Inter-first stacks
+   (monochrome.css) draw bold CJK with the wrong outlines so 开始/模型 look stacked. */
+html[lang^="zh"] body.workspace-vivid,
+html[lang^="zh"] body.workspace-vivid * {
+  font-family: "Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "WenQuanYi Micro Hei", sans-serif !important;
+  letter-spacing: 0 !important;
+}
+html[lang^="zh"] body.workspace-vivid :is(h1, h2, h3, h4, .generic-hero h1, .overview-heading h1, .page-heading h1, .plant-stage-header h2) {
+  letter-spacing: 0 !important;
+  line-height: 1.5 !important;
+  font-optical-sizing: none !important;
+  font-stretch: 100% !important;
+  font-kerning: none !important;
+  font-variation-settings: normal !important;
+  font-synthesis: none !important;
+  text-rendering: geometricPrecision;
+}
+
+body.workspace-vivid :is(.page-heading p, .plant-stage-header p, .metric-label, th, td, #current-context, .generic-hero .lead) {
+  color: var(--muted) !important;
 }
 body.workspace-vivid :is(.metric-number, .overview-kpi-value, .plant-readings strong) {
   color: var(--ink) !important;
 }
+/* One dark KPI card only (net / lead metric), matching showcase + pipeline */
 body.workspace-vivid .overview-kpi-1 {
-  background: var(--ink) !important;
-  border-color: var(--ink) !important;
+  background: #191919 !important;
+  border-color: #191919 !important;
 }
+body.workspace-vivid .overview-kpi-1::after { display: none !important; }
 body.workspace-vivid .overview-kpi-1 .overview-kpi-label,
 body.workspace-vivid .overview-kpi-1 .overview-kpi-value,
 body.workspace-vivid .overview-kpi-1 .overview-kpi-unit,
@@ -89,48 +144,73 @@ body.workspace-vivid .overview-kpi-1 .overview-kpi-label > span {
   color: #fff !important;
   border-color: #ffffff55 !important;
 }
+
+/* Scenario pills: selected black, unselected wash */
 body.workspace-vivid :is(.case-toolbar .scenario-switch, .overview-scenario, .result-tabs) {
-  background: var(--canvas) !important;
-  border: 2px solid var(--ink) !important;
-  border-radius: 0 !important;
+  background: var(--wash) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 999px !important;
+  padding: 3px !important;
 }
 body.workspace-vivid :is(.case-toolbar .scenario-switch button, .overview-scenario button, .result-tabs button) {
   color: var(--ink) !important;
-  border-radius: 0 !important;
+  border-radius: 999px !important;
+  background: transparent !important;
 }
 body.workspace-vivid :is(.case-toolbar .scenario-switch button.active, .case-toolbar .scenario-switch button[aria-pressed="true"], .overview-scenario button[aria-pressed="true"], .result-tabs button[aria-selected="true"]) {
-  background: var(--ink) !important;
+  background: #202020 !important;
   color: #fff !important;
 }
+
 body.workspace-vivid .button {
-  border-radius: 0 !important;
+  border-radius: 999px !important;
 }
 body.workspace-vivid .button.primary,
 body.workspace-vivid #workspace-advice-open {
   color: #fff !important;
-  background: var(--ink) !important;
-  border: 2px solid var(--ink) !important;
+  background: #202020 !important;
+  border: 1px solid #202020 !important;
 }
 body.workspace-vivid .button.primary:hover,
 body.workspace-vivid #workspace-advice-open:hover {
-  background: var(--ink-soft) !important;
+  background: #414141 !important;
+  border-color: #414141 !important;
+}
+body.workspace-vivid .button.primary:disabled,
+body.workspace-vivid .button.primary[disabled] {
+  background: #EFEFED !important;
+  border-color: #EFEFED !important;
+  color: #9A9A9A !important;
+  opacity: 1 !important;
 }
 body.workspace-vivid .button.secondary,
 body.workspace-vivid #workspace-advice-attach {
-  color: var(--ink) !important;
-  background: var(--paper) !important;
-  border: 2px solid var(--ink) !important;
+  color: #202020 !important;
+  background: #EFEFED !important;
+  border: 1px solid transparent !important;
 }
 body.workspace-vivid .button.secondary:hover,
 body.workspace-vivid #workspace-advice-attach:hover {
-  background: var(--canvas) !important;
+  background: #E4E4E1 !important;
 }
 body.workspace-vivid :is(.case-toolbar select, .table-filters select, .case-search input) {
-  background: var(--paper) !important;
-  border-color: var(--ink) !important;
+  background: #FFFFFF !important;
+  border-color: var(--line) !important;
   color: var(--ink) !important;
-  border-radius: 0 !important;
+  border-radius: 8px !important;
 }
+
+/* Kill studio.css green leftovers under the workbench */
+body.workspace-vivid :is(.pill, .overview-status, .formula-result, .winner, .screening-scope, .weight-presets button.active, .equipment-nav button.active, .result-tabs) {
+  background: var(--wash) !important;
+  color: var(--ink) !important;
+  border-color: var(--line) !important;
+}
+body.workspace-vivid .legend-dot.pareto { background: #202020 !important; }
+body.workspace-vivid .plant-scene { background: var(--wash) !important; }
+body.workspace-vivid .plant-readings strong { color: var(--ink) !important; }
+body.workspace-vivid .table-action { color: var(--ink) !important; }
+body.workspace-vivid tbody tr:hover { background: var(--wash) !important; }
 
 .workspace-advice {
   display: flex;
@@ -143,7 +223,7 @@ body.workspace-vivid :is(.case-toolbar select, .table-filters select, .case-sear
   margin: 0;
   font-size: 12px;
   line-height: 1.35;
-  color: var(--ink-soft, #2C2C2C);
+  color: var(--muted, #5C5C5C);
   max-width: 28rem;
 }
 .workspace-advice-status[data-state="error"] { color: #C1121F; }
@@ -153,6 +233,208 @@ body.workspace-vivid .sidebar .nav-item.workspace-advice-nav:not(.active) {
   outline-offset: -1px;
 }
 
+/* —— Energy in the workbench: white cards + 6px semantic left bar (no solid fills) —— */
+body.workspace-vivid .advice-host .energy-kpi {
+  background: #FFFFFF !important;
+  background-image: none !important;
+  color: #202020 !important;
+  border: 1px solid #E7E7E5 !important;
+  border-radius: 12px !important;
+  box-shadow: inset 6px 0 0 #202020;
+  min-height: 110px;
+}
+body.workspace-vivid .advice-host .energy-kpi[data-group="heating"] { box-shadow: inset 6px 0 0 var(--energy-heating); }
+body.workspace-vivid .advice-host .energy-kpi[data-group="cooling"] { box-shadow: inset 6px 0 0 var(--energy-cooling); }
+body.workspace-vivid .advice-host .energy-kpi[data-group="shaft_work"] { box-shadow: inset 6px 0 0 var(--energy-shaft); }
+body.workspace-vivid .advice-host .energy-kpi[data-group="internal_exchange"] {
+  box-shadow: inset 6px 0 0 var(--energy-exchange);
+}
+body.workspace-vivid .advice-host .energy-kpi[data-group="overall"] {
+  background: #191919 !important;
+  color: #fff !important;
+  border-color: #191919 !important;
+  box-shadow: none !important;
+}
+body.workspace-vivid .advice-host .energy-kpi-label,
+body.workspace-vivid .advice-host .energy-kpi-unit {
+  color: inherit !important;
+  opacity: 0.85;
+}
+body.workspace-vivid .advice-host .energy-kpi-value {
+  color: inherit !important;
+}
+
+/* Waterfall / bars: keep thin semantic color, muted track */
+body.workspace-vivid .advice-host .energy-bars,
+body.workspace-vivid .advice-host .energy-table {
+  background: #fff;
+}
+
+/* Flowsheet: white nodes, ink stroke, black selection ring (no pink halo) */
+body.workspace-vivid .advice-host .pfd-panel .pfd-canvas {
+  background: #FFFFFF !important;
+  border: 1px solid #E7E7E5 !important;
+  border-radius: 12px !important;
+}
+body.workspace-vivid .advice-host .pfd-node {
+  fill: #FFFFFF !important;
+  stroke: #202020 !important;
+  stroke-width: 2;
+}
+body.workspace-vivid .advice-host .pfd-node.is-warn { stroke: var(--sev-warn) !important; stroke-width: 3; }
+body.workspace-vivid .advice-host .pfd-node.is-error { stroke: var(--sev-critical) !important; stroke-width: 3; }
+body.workspace-vivid .advice-host .pfd-node.is-active,
+body.workspace-vivid .advice-host g.is-active .pfd-node {
+  outline: 3px solid #202020 !important;
+  outline-offset: 3px;
+}
+body.workspace-vivid .advice-host .pfd-edge.is-active path { stroke: #202020 !important; }
+body.workspace-vivid .advice-host .pfd-edge.is-active text { fill: #202020 !important; }
+body.workspace-vivid .advice-host .pfd-edge.is-active .pfd-edge-label rect { stroke: #202020 !important; }
+body.workspace-vivid .advice-host .pfd-legend .lg-hot::before {
+  outline: 3px solid #202020 !important;
+  outline-offset: 1px;
+}
+body.workspace-vivid .advice-host .advice-item.is-current {
+  outline: 2px solid #202020 !important;
+  outline-offset: 2px;
+}
+
 @media (max-width: 1100px) {
   .workspace-advice { margin-left: 0; max-width: none; }
 }
+
+
+/* Flatten leftover warm washes from aspen-advice.css inside the workbench */
+body.workspace-vivid .advice-host :is(.energy-panel, .pfd-panel, .advice-panel, .energy-note, .energy-bars, .energy-table, .generic-panel, .file-btn, .advice-empty) {
+  background: #FFFFFF !important;
+}
+body.workspace-vivid .advice-host [style*="F4F1EA"],
+body.workspace-vivid .advice-host :is(.energy-panel, .pfd-panel) {
+  background-color: #FFFFFF !important;
+}
+/* Soften advice-css warm #F4F1EA fills used as secondary surfaces */
+body.workspace-vivid .advice-host * {
+  /* no-op marker for specificity chain */
+}
+body.workspace-vivid,
+body.workspace-vivid main,
+body.workspace-vivid .workspace main {
+  background: #FFFFFF !important;
+}
+
+body.workspace-vivid .advice-host .energy-panel,
+body.workspace-vivid .advice-host .pfd-panel,
+body.workspace-vivid .advice-host .energy-kpis,
+body.workspace-vivid .advice-host .energy-bars,
+body.workspace-vivid .advice-host .energy-table thead th,
+body.workspace-vivid .advice-host .energy-table tbody tr:nth-child(even) {
+  background: #FFFFFF !important;
+}
+body.workspace-vivid .advice-host .energy-table tbody tr:hover {
+  background: #F6F6F4 !important;
+}
+
+/* HTL toolbar: keep the reviewed button set, tighten wrap/overflow */
+body.workspace-vivid.workspace-mode-htl .case-toolbar {
+  gap: 8px 10px !important;
+  padding: 8px 20px !important;
+  min-height: 0;
+}
+body.workspace-vivid.workspace-mode-htl .case-fields { gap: 8px; }
+body.workspace-vivid.workspace-mode-htl .case-toolbar select {
+  min-height: 32px !important;
+  padding: 4px 26px 4px 8px !important;
+}
+body.workspace-vivid.workspace-mode-htl .case-toolbar .scenario-switch button {
+  min-height: 30px !important;
+  padding: 4px 10px !important;
+}
+body.workspace-vivid.workspace-mode-htl .case-toolbar-actions { gap: 6px; }
+body.workspace-vivid.workspace-mode-htl .case-toolbar-actions .button,
+body.workspace-vivid.workspace-mode-htl .workspace-advice .button {
+  min-height: 32px !important;
+  padding: 5px 10px !important;
+  font-size: 12px !important;
+}
+body.workspace-vivid.workspace-mode-htl .workspace-advice { gap: 6px 8px; }
+body.workspace-vivid.workspace-mode-htl .workspace-advice-status {
+  max-width: 14rem;
+  font-size: 11px;
+}
+body.workspace-vivid.workspace-mode-htl .language-switch { margin-left: 0; }
+body.workspace-vivid.workspace-mode-htl .language-switch button {
+  padding: 5px 8px !important;
+  min-height: 28px;
+}
+
+/* Waterfall + internal exchange: black/gray bars; color only as thin accents / legends */
+body.workspace-vivid .advice-host .wf-bar,
+body.workspace-vivid .advice-host rect.wf-bar[data-group] {
+  fill: #6B6B6B !important;
+}
+body.workspace-vivid .advice-host .wf-bar[data-group="overall"],
+body.workspace-vivid .advice-host rect.wf-bar[data-group="overall"] {
+  fill: #202020 !important;
+}
+/* Colored 6px swatch before each SVG row label — implemented as a sibling rect is not present,
+   so use a CSS legend built from the rows via positioned ticks on the label anchor. */
+body.workspace-vivid .advice-host .energy-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  color: #5C5C5C;
+}
+body.workspace-vivid .advice-host .energy-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+body.workspace-vivid .advice-host .energy-legend li::before {
+  content: "";
+  width: 6px;
+  height: 12px;
+  background: #6B6B6B;
+  flex: 0 0 6px;
+}
+body.workspace-vivid .advice-host .energy-legend li[data-group="heating"]::before { background: var(--energy-heating); }
+body.workspace-vivid .advice-host .energy-legend li[data-group="cooling"]::before { background: var(--energy-cooling); }
+body.workspace-vivid .advice-host .energy-legend li[data-group="shaft_work"]::before { background: var(--energy-shaft); }
+body.workspace-vivid .advice-host .energy-legend li[data-group="internal_exchange"]::before { background: var(--energy-exchange); }
+body.workspace-vivid .advice-host .energy-legend li[data-group="overall"]::before { background: #202020; }
+
+/* Internal exchange: white/gray panel, 6px semantic left bar, gray value bar */
+body.workspace-vivid .advice-host .exchange-panel {
+  border: 1px solid #E7E7E5 !important;
+  border-radius: 12px !important;
+  background: #FFFFFF !important;
+  box-shadow: inset 6px 0 0 var(--energy-exchange);
+  overflow: hidden;
+}
+body.workspace-vivid .advice-host .exchange-head {
+  background: #F6F6F4 !important;
+  color: #202020 !important;
+}
+body.workspace-vivid .advice-host .exchange-callout {
+  color: #5C5C5C !important;
+  background: #FFFFFF !important;
+  border: 1px solid #E7E7E5 !important;
+}
+body.workspace-vivid .advice-host .exchange-bar,
+body.workspace-vivid .advice-host rect.exchange-bar {
+  fill: #6B6B6B !important;
+}
+
+/* Per-block comparison tracks: gray segments, thin color underline */
+body.workspace-vivid .advice-host .bbar-seg {
+  background: #6B6B6B !important;
+  box-shadow: inset 0 -3px 0 #202020;
+}
+body.workspace-vivid .advice-host .bbar-seg[data-group="heating"] { box-shadow: inset 0 -3px 0 var(--energy-heating); }
+body.workspace-vivid .advice-host .bbar-seg[data-group="cooling"] { box-shadow: inset 0 -3px 0 var(--energy-cooling); }
+body.workspace-vivid .advice-host .bbar-seg[data-group="shaft_work"] { box-shadow: inset 0 -3px 0 var(--energy-shaft); }
+body.workspace-vivid .advice-host .bbar-seg[data-group="internal_exchange"] { box-shadow: inset 0 -3px 0 var(--energy-exchange); }
