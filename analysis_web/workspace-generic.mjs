@@ -128,16 +128,9 @@ function actionsHTML(mode, src) {
 <button type="button" class="button secondary" id="generic-leave-htl">${esc(T.leaveHtl)}</button>
 </div>`;
   }
-  // Loaded generic: toolbar owns Attach / Open advice — body only keeps text links.
+  // Loaded: toolbar owns Attach / Open advice. Do not leave empty-state copy or example links.
   if (mode === 'generic' && (src.hasProject || src.hasBundle)) {
-    return `${files}<div class="generic-actions">
-<div class="generic-action-links">
-<a href="universal.html?from=workspace">${esc(T.mapTables)}</a>
-<button type="button" class="text-link" id="generic-load-probe">${esc(T.loadProbe)}</button>
-<button type="button" class="text-link" id="generic-load-htl">${esc(T.loadHtl)}</button>
-</div>
-</div>
-<p class="generic-note">${esc(T.filesStay)}</p>`;
+    return files;
   }
   // Empty: one primary, one secondary, examples as text links. No disabled Open advice.
   return `${files}<div class="generic-actions">
@@ -228,9 +221,8 @@ async function render() {
   root.className = 'generic-workspace advice-host';
   const start = mode === 'empty' || (!src.hasProject && !src.hasBundle);
   root.innerHTML = `
-<section class="generic-hero">
-  ${start ? `<h1>${esc(T.startHeading)}</h1><p class="lead">${esc(T.emptyLead)}</p>` : `<p class="eyebrow">${esc(T.product)}</p><h1>${esc(heading)}</h1><p class="lead">${esc(T.emptyLead)}</p>`}
-  ${actionsHTML(mode, src)}
+<section class="generic-hero${start ? '' : ' generic-hero-loaded'}">
+  ${start ? `<h1>${esc(T.startHeading)}</h1><p class="lead">${esc(T.emptyLead)}</p>${actionsHTML(mode, src)}` : `<p class="eyebrow">${esc(T.product)}</p><h1>${esc(heading)}</h1>${actionsHTML(mode, src)}`}
 </section>
 <div id="generic-probe-panels">${start ? '' : '<p class="generic-note">…</p>'}</div>
 ${src.hasProject ? balanceHTML(src.project) : (start ? '' : balanceHTML(src.project))}
@@ -240,6 +232,7 @@ ${start ? '' : lcaHTML(src.project)}
   if (!start || src.hasBundle) {
     const host = root.querySelector('#generic-probe-panels');
     if (host) host.innerHTML = await probePanels(src.bundle);
+    addEnergyLegend(root);
   }
 }
 
@@ -262,6 +255,20 @@ function bind(root) {
   root.querySelector('#generic-load-probe')?.addEventListener('click', () => loadProbeExample().catch(err => showError(err)));
   projectInput?.addEventListener('change', () => importProjectFiles(projectInput).catch(err => showError(err)));
   probeInput?.addEventListener('change', () => importProbeFiles(probeInput).catch(err => showError(err)));
+}
+
+
+function addEnergyLegend(root) {
+  const host = root.querySelector('.energy-bars .chart-caption');
+  if (!host || host.parentElement.querySelector('.energy-legend')) return;
+  const items = zh
+    ? [['heating', '外部加热'], ['cooling', '外部冷却'], ['shaft_work', '轴功'], ['overall', '净值'], ['internal_exchange', '内部换热']]
+    : [['heating', 'Heating'], ['cooling', 'Cooling'], ['shaft_work', 'Shaft work'], ['overall', 'Net'], ['internal_exchange', 'Internal exchange']];
+  const ul = document.createElement('ul');
+  ul.className = 'energy-legend';
+  ul.setAttribute('aria-label', zh ? '能量图例' : 'Energy legend');
+  ul.innerHTML = items.map(([k, l]) => `<li data-group="${k}">${esc(l)}</li>`).join('');
+  host.after(ul);
 }
 
 function showError(err) {

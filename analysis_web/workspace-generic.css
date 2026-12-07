@@ -43,8 +43,11 @@ body.workspace-mode-htl #generic-workspace:not(.generic-workspace-banner) { disp
 .generic-hero { margin: 8px 0 28px; max-width: 70rem; }
 .generic-hero h1, .generic-panel h2, .generic-panel h3, .generic-case-balance h3 {
   color: var(--ink, #202020);
-  letter-spacing: -0.03em;
+  letter-spacing: 0;
   margin: 0 0 10px;
+}
+html[lang="en"] .generic-hero h1 {
+  letter-spacing: -0.03em;
 }
 .generic-hero .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; margin: 0 0 8px; color: var(--muted, #5C5C5C); }
 .generic-hero .lead, .generic-panel p, .generic-note { color: var(--muted, #5C5C5C); max-width: 70ch; }
@@ -115,3 +118,7 @@ body.workspace-mode-empty .case-toolbar,
 body.workspace-mode-generic .case-toolbar {
   min-height: 0;
 }
+
+.generic-hero-loaded { margin-bottom: 18px; }
+.generic-hero-loaded .eyebrow { margin-bottom: 4px; }
+.generic-hero-loaded h1 { margin-bottom: 0; }

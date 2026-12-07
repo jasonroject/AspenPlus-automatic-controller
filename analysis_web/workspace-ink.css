@@ -98,10 +98,32 @@ body.workspace-vivid .case-toolbar {
   background: #FFFFFF !important;
   backdrop-filter: none !important;
 }
-body.workspace-vivid :is(.overview-heading h1, .page-heading h1, .plant-stage-header h2, .generic-hero h1) {
+body.workspace-vivid :is(.overview-heading h1, .page-heading h1, .plant-stage-header h2, .generic-hero h1, .generic-panel h2, .generic-panel h3) {
   color: var(--ink) !important;
+  letter-spacing: 0 !important; /* CJK glyphs stack/overlap with negative tracking */
+}
+html[lang="en"] body.workspace-vivid :is(.overview-heading h1, .page-heading h1, .plant-stage-header h2, .generic-hero h1) {
   letter-spacing: -0.03em !important;
 }
+
+/* Chinese titles: zero tracking, and a real CJK face. Inter-first stacks
+   (monochrome.css) draw bold CJK with the wrong outlines so 开始/模型 look stacked. */
+html[lang^="zh"] body.workspace-vivid,
+html[lang^="zh"] body.workspace-vivid * {
+  font-family: "Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "WenQuanYi Micro Hei", sans-serif !important;
+  letter-spacing: 0 !important;
+}
+html[lang^="zh"] body.workspace-vivid :is(h1, h2, h3, h4, .generic-hero h1, .overview-heading h1, .page-heading h1, .plant-stage-header h2) {
+  letter-spacing: 0 !important;
+  line-height: 1.5 !important;
+  font-optical-sizing: none !important;
+  font-stretch: 100% !important;
+  font-kerning: none !important;
+  font-variation-settings: normal !important;
+  font-synthesis: none !important;
+  text-rendering: geometricPrecision;
+}
+
 body.workspace-vivid :is(.page-heading p, .plant-stage-header p, .metric-label, th, td, #current-context, .generic-hero .lead) {
   color: var(--muted) !important;
 }
@@ -312,3 +334,107 @@ body.workspace-vivid .advice-host .energy-table tbody tr:nth-child(even) {
 body.workspace-vivid .advice-host .energy-table tbody tr:hover {
   background: #F6F6F4 !important;
 }
+
+/* HTL toolbar: keep the reviewed button set, tighten wrap/overflow */
+body.workspace-vivid.workspace-mode-htl .case-toolbar {
+  gap: 8px 10px !important;
+  padding: 8px 20px !important;
+  min-height: 0;
+}
+body.workspace-vivid.workspace-mode-htl .case-fields { gap: 8px; }
+body.workspace-vivid.workspace-mode-htl .case-toolbar select {
+  min-height: 32px !important;
+  padding: 4px 26px 4px 8px !important;
+}
+body.workspace-vivid.workspace-mode-htl .case-toolbar .scenario-switch button {
+  min-height: 30px !important;
+  padding: 4px 10px !important;
+}
+body.workspace-vivid.workspace-mode-htl .case-toolbar-actions { gap: 6px; }
+body.workspace-vivid.workspace-mode-htl .case-toolbar-actions .button,
+body.workspace-vivid.workspace-mode-htl .workspace-advice .button {
+  min-height: 32px !important;
+  padding: 5px 10px !important;
+  font-size: 12px !important;
+}
+body.workspace-vivid.workspace-mode-htl .workspace-advice { gap: 6px 8px; }
+body.workspace-vivid.workspace-mode-htl .workspace-advice-status {
+  max-width: 14rem;
+  font-size: 11px;
+}
+body.workspace-vivid.workspace-mode-htl .language-switch { margin-left: 0; }
+body.workspace-vivid.workspace-mode-htl .language-switch button {
+  padding: 5px 8px !important;
+  min-height: 28px;
+}
+
+/* Waterfall + internal exchange: black/gray bars; color only as thin accents / legends */
+body.workspace-vivid .advice-host .wf-bar,
+body.workspace-vivid .advice-host rect.wf-bar[data-group] {
+  fill: #6B6B6B !important;
+}
+body.workspace-vivid .advice-host .wf-bar[data-group="overall"],
+body.workspace-vivid .advice-host rect.wf-bar[data-group="overall"] {
+  fill: #202020 !important;
+}
+/* Colored 6px swatch before each SVG row label — implemented as a sibling rect is not present,
+   so use a CSS legend built from the rows via positioned ticks on the label anchor. */
+body.workspace-vivid .advice-host .energy-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  color: #5C5C5C;
+}
+body.workspace-vivid .advice-host .energy-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+body.workspace-vivid .advice-host .energy-legend li::before {
+  content: "";
+  width: 6px;
+  height: 12px;
+  background: #6B6B6B;
+  flex: 0 0 6px;
+}
+body.workspace-vivid .advice-host .energy-legend li[data-group="heating"]::before { background: var(--energy-heating); }
+body.workspace-vivid .advice-host .energy-legend li[data-group="cooling"]::before { background: var(--energy-cooling); }
+body.workspace-vivid .advice-host .energy-legend li[data-group="shaft_work"]::before { background: var(--energy-shaft); }
+body.workspace-vivid .advice-host .energy-legend li[data-group="internal_exchange"]::before { background: var(--energy-exchange); }
+body.workspace-vivid .advice-host .energy-legend li[data-group="overall"]::before { background: #202020; }
+
+/* Internal exchange: white/gray panel, 6px semantic left bar, gray value bar */
+body.workspace-vivid .advice-host .exchange-panel {
+  border: 1px solid #E7E7E5 !important;
+  border-radius: 12px !important;
+  background: #FFFFFF !important;
+  box-shadow: inset 6px 0 0 var(--energy-exchange);
+  overflow: hidden;
+}
+body.workspace-vivid .advice-host .exchange-head {
+  background: #F6F6F4 !important;
+  color: #202020 !important;
+}
+body.workspace-vivid .advice-host .exchange-callout {
+  color: #5C5C5C !important;
+  background: #FFFFFF !important;
+  border: 1px solid #E7E7E5 !important;
+}
+body.workspace-vivid .advice-host .exchange-bar,
+body.workspace-vivid .advice-host rect.exchange-bar {
+  fill: #6B6B6B !important;
+}
+
+/* Per-block comparison tracks: gray segments, thin color underline */
+body.workspace-vivid .advice-host .bbar-seg {
+  background: #6B6B6B !important;
+  box-shadow: inset 0 -3px 0 #202020;
+}
+body.workspace-vivid .advice-host .bbar-seg[data-group="heating"] { box-shadow: inset 0 -3px 0 var(--energy-heating); }
+body.workspace-vivid .advice-host .bbar-seg[data-group="cooling"] { box-shadow: inset 0 -3px 0 var(--energy-cooling); }
+body.workspace-vivid .advice-host .bbar-seg[data-group="shaft_work"] { box-shadow: inset 0 -3px 0 var(--energy-shaft); }
+body.workspace-vivid .advice-host .bbar-seg[data-group="internal_exchange"] { box-shadow: inset 0 -3px 0 var(--energy-exchange); }
